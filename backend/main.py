@@ -92,6 +92,7 @@ def _syncroom_members_payload(cfg: dict[str, Any] | None = None) -> dict[str, An
         "members": sr.get("members", []),
         "hideSelf": bool(sr.get("hideSelf", True)),
         "enabled": bool(sr.get("enabled", False)),
+        "scanCount": int(sr.get("scanCount", 4)),
         "maxMembers": MAX_SYNCROOM_MEMBERS,
     }
 
@@ -110,15 +111,47 @@ async def _apply_config_patch(patch: dict[str, Any]) -> dict[str, Any]:
     return updated
 
 
-async def _run_syncroom_scan(calibration_override: dict[str, Any] | None = None) -> dict[str, Any]:
+def _clamp_scan_count(value: Any, fallback: int = 4) -> int:
+    try:
+        n = int(round(float(value)))
+    except (TypeError, ValueError):
+        return max(1, min(MAX_SYNCROOM_MEMBERS, fallback))
+    return max(1, min(MAX_SYNCROOM_MEMBERS, n))
+
+
+async def _run_syncroom_scan(
+    calibration_override: dict[str, Any] | None = None,
+    scan_count_override: Any = None,
+) -> dict[str, Any]:
     cfg = config_store.get()
     cal = dict(cfg["syncroomHud"]["calibration"])
     if isinstance(calibration_override, dict):
         cal.update(calibration_override)
 
-    result = await asyncio.to_thread(syncroom_scanner.scan_members, cal)
+    saved_count = _clamp_scan_count(cfg["syncroomHud"].get("scanCount", 4), 4)
+    effective_count = (
+        _clamp_scan_count(scan_count_override, saved_count)
+        if scan_count_override is not None
+        else saved_count
+    )
+
+    result = await asyncio.to_thread(syncroom_scanner.scan_members, cal, effective_count)
     if result.get("ok"):
-        updated = config_store.update({"syncroomHud": {"members": result["members"], "calibration": cal}})
+        # Replace members completely (strictly within 1..effective_count) so stale excess slots are cleared
+        scanned_members = [
+            m
+            for m in result.get("members", [])
+            if isinstance(m, dict) and 1 <= int(m.get("id", 0)) <= effective_count
+        ]
+        updated = config_store.update(
+            {
+                "syncroomHud": {
+                    "members": scanned_members,
+                    "calibration": cal,
+                    "scanCount": effective_count,
+                }
+            }
+        )
         await manager.broadcast("config_sync", updated)
         await manager.broadcast("syncroom_members", _syncroom_members_payload(updated))
         await manager.broadcast(
@@ -126,8 +159,9 @@ async def _run_syncroom_scan(calibration_override: dict[str, Any] | None = None)
             {
                 "ok": True,
                 "windowTitle": result.get("windowTitle"),
-                "scannedCount": result.get("scannedCount", 0),
-                "message": f"'{result.get('windowTitle')}'에서 멤버 {result.get('scannedCount', 0)}명을 스캔했습니다.",
+                "scanCount": effective_count,
+                "scannedCount": len(scanned_members),
+                "message": f"'{result.get('windowTitle')}'에서 {effective_count}행 스캔, 멤버 {len(scanned_members)}명을 감지했습니다.",
             },
         )
     else:
@@ -136,6 +170,7 @@ async def _run_syncroom_scan(calibration_override: dict[str, Any] | None = None)
             {
                 "ok": False,
                 "windowTitle": result.get("windowTitle"),
+                "scanCount": effective_count,
                 "scannedCount": 0,
                 "error": result.get("error"),
             },
@@ -318,8 +353,17 @@ async def api_syncroom_capture(keyword: str | None = None) -> dict[str, Any]:
 
 @app.post("/api/syncroom/scan")
 async def api_syncroom_scan(body: dict[str, Any] | None = None) -> dict[str, Any]:
-    cal_override = body.get("calibration") if isinstance(body, dict) and isinstance(body.get("calibration"), dict) else body
-    return await _run_syncroom_scan(cal_override if isinstance(cal_override, dict) else None)
+    cal_override: dict[str, Any] | None = None
+    scan_count_override: Any = None
+    if isinstance(body, dict):
+        scan_count_override = body.get("scanCount")
+        if isinstance(body.get("calibration"), dict):
+            cal_override = body["calibration"]
+        else:
+            cal_override = {k: v for k, v in body.items() if k != "scanCount"}
+            if not cal_override:
+                cal_override = None
+    return await _run_syncroom_scan(cal_override, scan_count_override)
 
 
 @app.get("/api/syncroom/presets")
@@ -396,7 +440,8 @@ async def websocket_endpoint(ws: WebSocket) -> None:
                 await manager.send_personal(ws, "pong", {"ts": time.time()})
             elif msg_type == "trigger_syncroom_scan":
                 cal = payload.get("calibration") if isinstance(payload, dict) else None
-                await _run_syncroom_scan(cal if isinstance(cal, dict) else None)
+                scan_count = payload.get("scanCount") if isinstance(payload, dict) else None
+                await _run_syncroom_scan(cal if isinstance(cal, dict) else None, scan_count)
     except WebSocketDisconnect:
         pass
     except Exception as exc:

@@ -1215,23 +1215,38 @@
 
         <!-- Auto Scan & Calibration Trigger -->
         <div class="sub-panel">
-          <h3>자동 창 캡처 &amp; 스캔 (최대 8행)</h3>
+          <h3>자동 창 캡처 &amp; 스캔 (1~8행 선택)</h3>
 
           <div class="field">
             <label for="sr-keyword-input">SYNCROOM 창 제목 키워드</label>
             <input id="sr-keyword-input" type="text" value="SYNCROOM" placeholder="예: SYNCROOM" />
           </div>
 
-          <div class="field">
-            <label for="sr-watch-select">자동 감시 주기 (autoWatchSec)</label>
-            <select id="sr-watch-select">
-              <option value="0">끄기 (수동 스캔)</option>
-              <option value="5">5초마다 자동 스캔</option>
-              <option value="10">10초마다 자동 스캔</option>
-              <option value="15">15초마다 자동 스캔</option>
-              <option value="30">30초마다 자동 스캔</option>
-              <option value="60">60초마다 자동 스캔</option>
-            </select>
+          <div class="seg-group">
+            <div class="field">
+              <label for="sr-watch-select">자동 감시 주기 (autoWatchSec)</label>
+              <select id="sr-watch-select">
+                <option value="0">끄기 (수동 스캔)</option>
+                <option value="5">5초마다 자동 스캔</option>
+                <option value="10">10초마다 자동 스캔</option>
+                <option value="15">15초마다 자동 스캔</option>
+                <option value="30">30초마다 자동 스캔</option>
+                <option value="60">60초마다 자동 스캔</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="sr-scan-count-select">스캔 인원수 (scanCount)</label>
+              <select id="sr-scan-count-select">
+                <option value="1">1명</option>
+                <option value="2">2명</option>
+                <option value="3">3명</option>
+                <option value="4" selected>4명</option>
+                <option value="5">5명</option>
+                <option value="6">6명</option>
+                <option value="7">7명</option>
+                <option value="8">8명</option>
+              </select>
+            </div>
           </div>
 
           <div class="seg-group">
@@ -1248,7 +1263,7 @@
       <!-- Interactive ROI Calibration Panel -->
       <div class="roi-panel hidden-block" id="roi-calibration-panel">
         <div class="field-row">
-          <span class="hint">캡처 이미지 위에서 <strong>첫 번째 멤버 행 영역(ROI)</strong>을 드래그하면 최대 8개 행 가이드가 자동 표시됩니다.</span>
+          <span class="hint">캡처 이미지 위에서 <strong>첫 번째 멤버 행 영역(ROI)</strong>을 드래그하면 선택한 스캔 인원수(1~8행)만큼 가이드가 표시됩니다.</span>
           <div style="display:flex; gap:6px;">
             <button id="btn-roi-save" class="small primary" type="button">ROI 저장</button>
             <button id="btn-roi-close" class="small" type="button">닫기</button>

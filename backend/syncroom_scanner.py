@@ -320,13 +320,17 @@ class SyncroomScanner:
                 "error": f"창 캡처 중 오류가 발생했습니다: {exc}",
             }
 
-    def scan_members(self, calibration: dict[str, Any]) -> dict[str, Any]:
+    def scan_members(self, calibration: dict[str, Any], scan_count: int = 4) -> dict[str, Any]:
         keyword = str(calibration.get("windowTitleKeyword") or "SYNCROOM")
         roi_x = max(0, int(calibration.get("roiX") or 0))
         roi_y = max(0, int(calibration.get("roiY") or 0))
         row_w = max(40, int(calibration.get("rowWidth") or 140))
         row_h = max(40, int(calibration.get("rowHeight") or 150))
         avatar_r = max(16, int(calibration.get("avatarRadius") or 42))
+        try:
+            limit = max(1, min(MAX_SYNCROOM_MEMBERS, int(round(float(scan_count)))))
+        except (TypeError, ValueError):
+            limit = 4
 
         try:
             hwnd, title, err = find_syncroom_window(keyword)
@@ -334,6 +338,7 @@ class SyncroomScanner:
                 return {
                     "ok": False,
                     "windowTitle": title,
+                    "scanCount": limit,
                     "scannedCount": 0,
                     "members": [],
                     "error": err or "SYNCROOM 창을 찾을 수 없습니다.",
@@ -343,7 +348,7 @@ class SyncroomScanner:
             win_w, win_h = full_img.size
 
             members: list[dict[str, Any]] = []
-            for idx in range(MAX_SYNCROOM_MEMBERS):
+            for idx in range(limit):
                 top = roi_y + idx * row_h
                 bottom = top + row_h
                 left = roi_x
@@ -395,6 +400,7 @@ class SyncroomScanner:
             return {
                 "ok": True,
                 "windowTitle": title,
+                "scanCount": limit,
                 "scannedCount": len(members),
                 "members": members,
                 "error": None,
@@ -404,6 +410,7 @@ class SyncroomScanner:
             return {
                 "ok": False,
                 "windowTitle": None,
+                "scanCount": limit,
                 "scannedCount": 0,
                 "members": [],
                 "error": f"멤버 스캔 중 오류가 발생했습니다: {exc}",

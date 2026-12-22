@@ -67,6 +67,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "y": 0.06,
         "scale": 1.0,
         "autoWatchSec": 0,
+        "scanCount": 4,
         "calibration": {
             "windowTitleKeyword": "SYNCROOM",
             "roiX": 0,
@@ -242,6 +243,7 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     sr["y"] = _clamp_float(sr.get("y"), 0.0, 1.0, 0.06)
     sr["scale"] = _clamp_float(sr.get("scale"), 0.5, 2.0, 1.0)
     sr["autoWatchSec"] = _clamp_int(sr.get("autoWatchSec"), 0, 300, 0)
+    sr["scanCount"] = _clamp_int(sr.get("scanCount"), 1, MAX_SYNCROOM_MEMBERS, 4)
 
     cal = sr.get("calibration") if isinstance(sr.get("calibration"), dict) else {}
     kw = cal.get("windowTitleKeyword")

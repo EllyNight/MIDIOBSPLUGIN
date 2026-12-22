@@ -138,6 +138,7 @@
   const srScaleValue = document.getElementById("sr-scale-value");
   const srKeywordInput = document.getElementById("sr-keyword-input");
   const srWatchSelect = document.getElementById("sr-watch-select");
+  const srScanCountSelect = document.getElementById("sr-scan-count-select");
   const btnSrCapture = document.getElementById("btn-sr-capture");
   const btnSrScan = document.getElementById("btn-sr-scan");
   const srScanStatus = document.getElementById("sr-scan-status");
@@ -894,6 +895,7 @@
       srKeywordInput.value = (sr.calibration && sr.calibration.windowTitleKeyword) || "SYNCROOM";
     }
     srWatchSelect.value = String(sr.autoWatchSec || 0);
+    srScanCountSelect.value = String(clamp(Math.round(Number(sr.scanCount ?? 4)), 1, MAX_SYNCROOM_MEMBERS));
 
     if (sr.calibration && document.activeElement !== roiXInput && document.activeElement !== roiYInput &&
         document.activeElement !== roiWInput && document.activeElement !== roiHInput && document.activeElement !== roiRInput) {
@@ -1095,7 +1097,13 @@
     }
   });
 
-  // ROI calibration canvas drawing (shows up to 8 row boxes!)
+  function getScanCount() {
+    const raw = Number(srScanCountSelect ? srScanCountSelect.value : (config && config.syncroomHud ? config.syncroomHud.scanCount : 4));
+    if (!Number.isFinite(raw)) return 4;
+    return clamp(Math.round(raw), 1, MAX_SYNCROOM_MEMBERS);
+  }
+
+  // ROI calibration canvas drawing (shows selected scanCount row boxes: 1..8)
   function drawRoiCanvas() {
     if (!roiImage) return;
     const cw = roiCanvas.width;
@@ -1108,8 +1116,9 @@
     const rw = Math.max(20, (Number(roiWInput.value) || 140) * roiScale);
     const rh = Math.max(20, (Number(roiHInput.value) || 150) * roiScale);
     const rr = Math.max(8, (Number(roiRInput.value) || 42) * roiScale);
+    const count = getScanCount();
 
-    for (let idx = 0; idx < MAX_SYNCROOM_MEMBERS; idx++) {
+    for (let idx = 0; idx < count; idx++) {
       const top = ry + idx * rh;
       if (top >= ch) break;
       roiCtx.strokeStyle = idx === 0 ? "#6de2ff" : "rgba(179, 136, 255, 0.72)";
@@ -1208,6 +1217,16 @@
     queuePatch({ syncroomHud: { autoWatchSec: Number(srWatchSelect.value) || 0 } }, true);
   });
 
+  srScanCountSelect.addEventListener("change", () => {
+    const count = getScanCount();
+    if (config && config.syncroomHud) {
+      config.syncroomHud.scanCount = count;
+    }
+    drawRoiCanvas();
+    queuePatch({ syncroomHud: { scanCount: count } }, true);
+    setSrStatus(`자동 스캔 인원수를 ${count}명으로 저장했습니다. (수동 슬롯은 최대 8개 유지)`);
+  });
+
   btnSrCapture.addEventListener("click", async () => {
     const kw = srKeywordInput.value.trim() || "SYNCROOM";
     setSrStatus(`'${kw}' 창 캡처 중...`);
@@ -1258,7 +1277,8 @@
   });
 
   btnSrScan.addEventListener("click", async () => {
-    setSrStatus("SYNCROOM 멤버 스캔 중 (최대 8행)...");
+    const scanCount = getScanCount();
+    setSrStatus(`SYNCROOM 멤버 스캔 중 (${scanCount}행)...`);
     try {
       const cal = {
         windowTitleKeyword: srKeywordInput.value.trim() || "SYNCROOM",
@@ -1271,13 +1291,13 @@
       const res = await fetch("/api/syncroom/scan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ calibration: cal }),
+        body: JSON.stringify({ calibration: cal, scanCount }),
       });
       const data = await res.json();
       if (!data.ok) {
         setSrStatus(data.error || "멤버 스캔에 실패했습니다.", "warn");
       } else {
-        setSrStatus(`'${data.windowTitle}'에서 멤버 ${data.scannedCount}명을 스캔했습니다.`, "ok");
+        setSrStatus(`'${data.windowTitle}'에서 ${scanCount}행 스캔, 멤버 ${data.scannedCount}명을 감지했습니다.`, "ok");
       }
     } catch (err) {
       setSrStatus(`스캔 요청 오류: ${err.message}`, "warn");
