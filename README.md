@@ -1,4 +1,4 @@
-# Ellynight OBS MIDI & SYNCROOM Overlay
+# MIDI-Overlay
 
 Yamaha P-115 (**88건반 전용**, `A0~C8`) 실시간 연주 시각화와 **SYNCROOM 세션 멤버 HUD(최대 8명)** 를 결합한 **100% 로컬 OBS 브라우저 소스 오버레이**입니다.
 
@@ -11,6 +11,7 @@ Yamaha P-115 (**88건반 전용**, `A0~C8`) 실시간 연주 시각화와 **SYNC
   - **레이어 분리 투명도**: `keyboardOpacity`는 건반 베이스·카드 배경(Layer 1)에만 적용되며, 워터폴 노트 바(Layer 2)와 발광 건반·별빛 스파크(Layer 3)는 항상 선명하게 유지됩니다.
   - **워터폴 상단 35% 알파 페이드**: 긴 서스테인 노트도 상단 경계에서 직각으로 잘리지 않고 자연스럽게 사라집니다.
   - **색상 커스터마이징**: 테마 프리셋(`심야 글래스`, `실버 화이트`, `퓨어 다크`), 건반/테두리 컬러 피커, 왼손/오른손 분할(`#2F6BFF` / `#B388FF`) 또는 단일 컬러 모드, HSL 자동 톤 파생.
+  - **이펙트 두께 조절 (`effectWidthRatio`, `0.20~1.00`, 기본 `0.55`)**: 워터폴 노트 바와 건반 눌림 네온 코어 하이라이트의 폭을 건반 정중앙 기준으로 동시 조절(`100%` 시 건반 전체 폭).
 - **오디오-MIDI 싱크 지연 보정 (`Sync Delay`)**
   - `note_on`, `note_off`, `cc64`, `chord_update` 전체가 **단일 타임스탬프 지연 큐 (`0~300ms`)** 를 통과합니다.
 - **실시간 코드 HUD (Short-Circuit ON/OFF)**
@@ -50,6 +51,7 @@ obsplugins/
 ├── AGENTS.md                  # Antigravity 상시 프로젝트 규칙
 ├── Midi Overlay Spec.md       # 설계 명세서
 ├── README.md                  # 본 사용 설명서
+├── start_overlay.bat          # 원클릭 로컬 서버 실행 배치 파일 (UTF-8, 중복 실행 방지)
 ├── requirements.txt           # Python 의존성 목록
 ├── backend/
 │   ├── main.py                # FastAPI 서버, REST API, WebSocket 허브, 자동 감시 루프
@@ -95,6 +97,9 @@ py -3.12 -m venv .venv
 2. Cakewalk에서 P-115 입력을 받는 MIDI 트랙의 출력을 `Ellynight_MIDI_Out`으로 설정합니다.
 
 ### 3. 로컬 서버 실행
+프로젝트 루트의 **`start_overlay.bat`** 를 더블 클릭하면 됩니다(UTF-8 한글 안내, 8765 포트 중복 실행 방지, 오류 시 로그 확인용 `pause` 포함).
+
+또는 터미널에서 직접 실행할 수도 있습니다:
 ```powershell
 .venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8765
 ```

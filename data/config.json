@@ -24,6 +24,7 @@
     "singleEffectColor": "#5B8CFF",
     "leftHandColor": "#2F6BFF",
     "rightHandColor": "#B388FF",
+    "effectWidthRatio": 0.55,
     "showWaterfall": true,
     "showSparks": true
   },

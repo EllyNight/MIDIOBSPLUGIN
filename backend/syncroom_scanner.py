@@ -26,7 +26,7 @@ except ImportError:  # pragma: no cover - non-Windows fallback
     win32ui = None  # type: ignore[assignment]
     _WIN32_AVAILABLE = False
 
-logger = logging.getLogger("ellynight.syncroom")
+logger = logging.getLogger("midi_overlay.syncroom")
 
 # SYNCROOM theoretical maximum members (overrides outdated 5-member notes)
 MAX_SYNCROOM_MEMBERS = 8

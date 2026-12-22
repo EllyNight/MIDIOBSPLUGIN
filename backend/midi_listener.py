@@ -9,7 +9,7 @@ from typing import Any, Awaitable, Callable
 
 import mido
 
-logger = logging.getLogger("ellynight.midi")
+logger = logging.getLogger("midi_overlay.midi")
 
 # Fixed Yamaha P-115 88-key range (A0 = 21 .. C8 = 108)
 MIDI_MIN = 21

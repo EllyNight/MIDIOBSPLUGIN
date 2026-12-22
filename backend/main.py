@@ -1,4 +1,4 @@
-"""FastAPI + WebSocket local server for Ellynight OBS MIDI & SYNCROOM Overlay."""
+"""FastAPI + WebSocket local server for MIDI-Overlay."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("ellynight.server")
+logger = logging.getLogger("midi_overlay.server")
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = PROJECT_ROOT / "frontend"
@@ -173,7 +173,7 @@ async def lifespan(app: FastAPI):
     )
     await midi_listener.start()
     _syncroom_watch_task = asyncio.create_task(_syncroom_watch_loop(), name="syncroom-watch")
-    logger.info("Ellynight MIDI Overlay server started on http://127.0.0.1:8765")
+    logger.info("MIDI-Overlay server started on http://127.0.0.1:8765")
     try:
         yield
     finally:
@@ -187,10 +187,10 @@ async def lifespan(app: FastAPI):
         if midi_listener is not None:
             await midi_listener.stop()
             midi_listener = None
-        logger.info("Ellynight MIDI Overlay server stopped")
+        logger.info("MIDI-Overlay server stopped")
 
 
-app = FastAPI(title="Ellynight OBS MIDI Overlay", version="0.4.0", lifespan=lifespan)
+app = FastAPI(title="MIDI-Overlay", version="0.5.0", lifespan=lifespan)
 
 JS_DIR.mkdir(parents=True, exist_ok=True)
 app.mount("/js", StaticFiles(directory=str(JS_DIR)), name="js")

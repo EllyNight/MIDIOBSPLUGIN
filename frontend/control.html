@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ellynight MIDI Control Panel</title>
+  <title>MIDI-Overlay Control Panel</title>
   <style>
     :root {
       --bg-0: #060916;
@@ -810,7 +810,7 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <h1>Ellynight MIDI Overlay <span class="hint">88건반 전용 · Phase 1–4</span></h1>
+        <h1>MIDI-Overlay <span class="hint">88건반 전용 · Phase 1–4</span></h1>
         <div class="sub">단일 경로: Yamaha P-115 → Cakewalk → loopMIDI (<code>Ellynight_MIDI_Out</code>) → Python</div>
       </div>
 
@@ -834,7 +834,7 @@
         <span id="preview-meta">88건반 (A0~C8) · Sync Delay 70ms</span>
       </div>
       <div class="preview-frame-wrap" id="preview-wrap">
-        <iframe id="preview-iframe" src="/overlay" title="Ellynight Overlay Live Preview"></iframe>
+        <iframe id="preview-iframe" src="/overlay" title="MIDI-Overlay Live Preview"></iframe>
         <div class="preview-stage" id="preview-stage">
           <div class="compact-box hidden-block" id="compact-box" title="드래그하여 이동 · 모서리 핸들로 크기 조절">
             <span class="compact-box-label" id="compact-box-label">x:4% y:62% · 56%×34%</span>
@@ -974,6 +974,15 @@
             <input id="single-color" type="color" value="#5B8CFF" />
             <span class="color-hex" id="single-hex">#5B8CFF</span>
           </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="effect-width-slider">이펙트 두께 (effectWidthRatio)</label>
+            <span class="val-badge" id="effect-width-value">55%</span>
+          </div>
+          <input id="effect-width-slider" type="range" min="20" max="100" step="1" value="55" />
+          <span class="hint">워터폴 노트 바와 건반 눌림 네온 코어 폭이 함께 조절됩니다 (100% = 건반 전체).</span>
         </div>
 
         <div class="toggle-row">

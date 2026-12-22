@@ -136,6 +136,7 @@
         singleEffectColor: "#5B8CFF",
         leftHandColor: "#2F6BFF",
         rightHandColor: "#B388FF",
+        effectWidthRatio: 0.55,
         showWaterfall: true,
         showSparks: true,
       };
@@ -196,6 +197,8 @@
         this.appearance = { ...this.appearance, ...config.appearance };
         const op = Number(this.appearance.keyboardOpacity);
         this.appearance.keyboardOpacity = Number.isFinite(op) ? clamp(op, 0, 1) : 0.85;
+        const wr = Number(this.appearance.effectWidthRatio);
+        this.appearance.effectWidthRatio = Number.isFinite(wr) ? clamp(wr, 0.20, 1.0) : 0.55;
       }
       if (config.midi && config.midi.splitMidi !== undefined) {
         this.splitMidi = clamp(Math.round(Number(config.midi.splitMidi)), MIDI_MIN, MIDI_MAX);
@@ -681,6 +684,7 @@
       wCtx.clearRect(0, 0, kbW, rollH);
 
       const speed = this.scrollSpeedPxPerSec / 1000; // px per ms
+      const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
 
       for (let i = 0; i < this.bars.length; i++) {
         const b = this.bars[i];
@@ -695,9 +699,8 @@
         const drawBottom = Math.min(rollH, barBottom);
         const drawH = Math.max(4, drawBottom - drawTop);
 
-        const pad = k.isBlack ? k.w * 0.08 : k.w * 0.12;
-        const x = k.x - kbX + pad;
-        const w = Math.max(2.5, k.w - pad * 2);
+        const w = Math.max(2, k.w * widthRatio);
+        const x = (k.cx - kbX) - w * 0.5;
         const pal = this.derivePalette(b.colorHex);
         const velFactor = 0.55 + (b.velocity / 127) * 0.45;
 
@@ -711,13 +714,13 @@
         grad.addColorStop(0.55, pal.base);
         grad.addColorStop(1, pal.deep);
         wCtx.fillStyle = grad;
-        drawRoundedRect(wCtx, x, drawTop, w, drawH, Math.min(5, w * 0.42));
+        drawRoundedRect(wCtx, x, drawTop, w, drawH, Math.min(5, w * 0.45));
         wCtx.fill();
 
         // Crisp luminous inner core stripe
         wCtx.shadowBlur = 0;
-        const coreW = Math.max(1.2, w * 0.36);
-        wCtx.fillStyle = `rgba(255, 255, 255, ${(0.22 + velFactor * 0.28).toFixed(2)})`;
+        const coreW = Math.max(1, w * 0.38);
+        wCtx.fillStyle = `rgba(255, 255, 255, ${(0.24 + velFactor * 0.30).toFixed(2)})`;
         drawRoundedRect(wCtx, x + (w - coreW) * 0.5, drawTop + 1.5, coreW, Math.max(2, drawH - 3), coreW * 0.5);
         wCtx.fill();
       }
@@ -762,7 +765,8 @@
         ctx.fillRect(kbX, kbY - 2, kbW, 2.5);
       }
 
-      // Active white keys
+      // Active white keys (center-aligned neon core scaled by effectWidthRatio; full width at 1.00)
+      const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
       const keyGap = whiteKeys[0] && whiteKeys[0].w > 10 ? 1.0 : 0.6;
       for (let i = 0; i < whiteKeys.length; i++) {
         const k = whiteKeys[i];
@@ -772,8 +776,10 @@
 
         const data = held || sust;
         const pal = this.derivePalette(data.colorHex);
-        const x = k.x + keyGap * 0.5;
-        const w = Math.max(1, k.w - keyGap);
+        const fullW = Math.max(1, k.w - keyGap);
+        const w = Math.max(2, fullW * widthRatio);
+        const x = k.cx - w * 0.5;
+        const radius = widthRatio >= 0.98 ? 2.5 : Math.min(4, w * 0.48);
         const velFactor = 0.55 + (data.velocity / 127) * 0.45;
 
         ctx.save();
@@ -790,19 +796,28 @@
           grad.addColorStop(0, `rgba(${pal.rgb}, 0.85)`);
           grad.addColorStop(1, `rgba(${pal.rgb}, 0.42)`);
         }
-        drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, 2.5);
+        drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
         ctx.fillStyle = grad;
         ctx.fill();
 
         if (held) {
-          ctx.lineWidth = 1.1;
+          if (widthRatio < 0.95) {
+            // Luminous center filament for slim neon core look
+            ctx.shadowBlur = 0;
+            const innerW = Math.max(1, w * 0.34);
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.28 + velFactor * 0.25).toFixed(2)})`;
+            drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
+            ctx.fill();
+          }
+          ctx.lineWidth = widthRatio >= 0.98 ? 1.1 : 0.85;
           ctx.strokeStyle = pal.core;
+          drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Active black keys drawn on top so white key glow never obscures black keys
+      // Active black keys drawn on top (center-aligned neon core scaled by effectWidthRatio; full width at 1.00)
       for (let i = 0; i < blackKeys.length; i++) {
         const k = blackKeys[i];
         const held = this.heldNotes.get(k.midi);
@@ -811,6 +826,9 @@
 
         const data = held || sust;
         const pal = this.derivePalette(data.colorHex);
+        const w = Math.max(2, k.w * widthRatio);
+        const x = k.cx - w * 0.5;
+        const radius = widthRatio >= 0.98 ? 2.5 : Math.min(3, w * 0.45);
         const velFactor = 0.55 + (data.velocity / 127) * 0.45;
 
         ctx.save();
@@ -826,12 +844,21 @@
           grad.addColorStop(0, `rgba(${pal.rgb}, 0.52)`);
           grad.addColorStop(1, `rgba(${pal.rgb}, 0.90)`);
         }
-        drawRoundedRect(ctx, k.x, k.y, k.w, k.h, 2.5);
+        drawRoundedRect(ctx, x, k.y, w, k.h, radius);
         ctx.fillStyle = grad;
         ctx.fill();
 
-        ctx.lineWidth = 1.2;
+        if (held && widthRatio < 0.95) {
+          ctx.shadowBlur = 0;
+          const innerW = Math.max(1, w * 0.34);
+          ctx.fillStyle = `rgba(255, 255, 255, ${(0.28 + velFactor * 0.24).toFixed(2)})`;
+          drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
+          ctx.fill();
+        }
+
+        ctx.lineWidth = widthRatio >= 0.98 ? 1.2 : 0.85;
         ctx.strokeStyle = held ? pal.core : pal.glow;
+        drawRoundedRect(ctx, x, k.y, w, k.h, radius);
         ctx.stroke();
         ctx.restore();
       }

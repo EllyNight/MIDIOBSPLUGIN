@@ -1,4 +1,4 @@
-"""Atomic JSON configuration store for Ellynight OBS MIDI Overlay."""
+"""Atomic JSON configuration store for MIDI-Overlay."""
 
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "singleEffectColor": "#5B8CFF",
         "leftHandColor": "#2F6BFF",
         "rightHandColor": "#B388FF",
+        "effectWidthRatio": 0.55,
         "showWaterfall": True,
         "showSparks": True,
     },
@@ -219,6 +220,7 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     app["singleEffectColor"] = _clean_hex(app.get("singleEffectColor"), "#5B8CFF")
     app["leftHandColor"] = _clean_hex(app.get("leftHandColor"), "#2F6BFF")
     app["rightHandColor"] = _clean_hex(app.get("rightHandColor"), "#B388FF")
+    app["effectWidthRatio"] = _clamp_float(app.get("effectWidthRatio"), 0.20, 1.0, 0.55)
     app["showWaterfall"] = bool(app.get("showWaterfall", True))
     app["showSparks"] = bool(app.get("showSparks", True))
 

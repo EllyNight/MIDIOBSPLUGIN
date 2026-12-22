@@ -1,1 +1,1 @@
-"""Ellynight OBS MIDI & SYNCROOM Overlay backend package."""
+"""MIDI-Overlay backend package."""

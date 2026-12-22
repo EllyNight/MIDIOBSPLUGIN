@@ -106,6 +106,8 @@
   const rhHex = document.getElementById("rh-hex");
   const singleColor = document.getElementById("single-color");
   const singleHex = document.getElementById("single-hex");
+  const effectWidthSlider = document.getElementById("effect-width-slider");
+  const effectWidthValue = document.getElementById("effect-width-value");
 
   const toggleWaterfall = document.getElementById("toggle-waterfall");
   const toggleSparks = document.getElementById("toggle-sparks");
@@ -400,6 +402,10 @@
     singleColor.value = appearance.singleEffectColor;
     singleHex.textContent = appearance.singleEffectColor.toUpperCase();
 
+    const widthPct = Math.round(clamp(Number(appearance.effectWidthRatio ?? 0.55), 0.20, 1.0) * 100);
+    effectWidthSlider.value = String(widthPct);
+    effectWidthValue.textContent = `${widthPct}%`;
+
     toggleWaterfall.checked = Boolean(appearance.showWaterfall);
     toggleSparks.checked = Boolean(appearance.showSparks);
 
@@ -511,6 +517,22 @@
         rightHandColor: "#B388FF",
       },
     }, true);
+  });
+
+  effectWidthSlider.addEventListener("input", () => {
+    const pct = Number(effectWidthSlider.value);
+    const ratio = round4(clamp(pct / 100, 0.20, 1.0));
+    effectWidthValue.textContent = `${pct}%`;
+    if (config && config.appearance) {
+      config.appearance.effectWidthRatio = ratio;
+    }
+    queuePatch({ appearance: { effectWidthRatio: ratio } });
+  });
+  effectWidthSlider.addEventListener("change", () => {
+    const pct = Number(effectWidthSlider.value);
+    const ratio = round4(clamp(pct / 100, 0.20, 1.0));
+    effectWidthValue.textContent = `${pct}%`;
+    queuePatch({ appearance: { effectWidthRatio: ratio } }, true);
   });
 
   toggleWaterfall.addEventListener("change", () => {

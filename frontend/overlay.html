@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ellynight MIDI Overlay</title>
+  <title>MIDI-Overlay</title>
   <style>
     *, *::before, *::after {
       box-sizing: border-box;
@@ -393,6 +393,7 @@
           singleEffectColor: "#5B8CFF",
           leftHandColor: "#2F6BFF",
           rightHandColor: "#B388FF",
+          effectWidthRatio: 0.55,
           showWaterfall: true,
           showSparks: true,
         },
@@ -545,6 +546,7 @@
         }
 
         renderer.setConfig(cfg);
+        canvas.dataset.effectWidthRatio = String(renderer.appearance.effectWidthRatio);
 
         const serverChordEnabled = !(cfg.chordHud && cfg.chordHud.enabled === false);
         let effectiveChordEnabled = serverChordEnabled;
@@ -727,7 +729,7 @@
       }
 
       // Diagnostic handle for automated verification
-      window.__ELLYNIGHT__ = {
+      window.__MIDI_OVERLAY__ = {
         syncQueue,
         chordEngine,
         renderer,
@@ -736,6 +738,7 @@
             wsConnected,
             delayMs: syncQueue.getDelay(),
             keyboardOpacity: renderer.appearance.keyboardOpacity,
+            effectWidthRatio: renderer.appearance.effectWidthRatio,
             chordEnabled: chordEngine.enabled,
             currentChord: chordEngine.currentChord,
             chordHistory: chordEngine.history.slice(),
