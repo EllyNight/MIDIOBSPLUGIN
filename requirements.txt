@@ -1,0 +1,9 @@
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+websockets>=13.0
+mido>=1.3.2
+python-rtmidi>=1.5.8
+pywin32>=308
+pillow>=10.4.0
+numpy>=1.26.0
+rapidocr-onnxruntime>=1.3.24

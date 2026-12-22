@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ellynight MIDI Control Panel</title>
+  <style>
+    :root {
+      --bg-0: #060916;
+      --bg-1: #0b1024;
+      --card: rgba(16, 23, 50, 0.78);
+      --card-border: rgba(98, 126, 210, 0.28);
+      --card-border-strong: rgba(145, 170, 255, 0.48);
+      --text: #edf1ff;
+      --muted: #98a9d6;
+      --accent-lh: #2f6bff;
+      --accent-rh: #b388ff;
+      --ok: #3ce09b;
+      --warn: #f8b74e;
+      --danger: #ff6b86;
+      --radius: 14px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(47, 107, 255, 0.16), transparent 40%),
+        radial-gradient(circle at 85% 12%, rgba(179, 136, 255, 0.14), transparent 42%),
+        linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+      color: var(--text);
+      font-family: "Segoe UI", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      padding: 16px;
+    }
+
+    .app-shell {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand .sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .status-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid rgba(110, 138, 220, 0.28);
+      background: rgba(11, 16, 36, 0.72);
+      color: var(--muted);
+    }
+
+    .pill .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .pill.ok { color: #c7ffea; border-color: rgba(60, 224, 155, 0.45); }
+    .pill.ok .dot { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .pill.warn { color: #ffe7bd; border-color: rgba(248, 183, 78, 0.45); }
+    .pill.warn .dot { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .pill.demo { color: #f0e4ff; border-color: rgba(179, 136, 255, 0.65); background: rgba(94, 62, 180, 0.3); }
+    .pill.demo .dot { background: var(--accent-rh); box-shadow: 0 0 8px var(--accent-rh); }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button, .btn-link {
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      background: rgba(34, 48, 96, 0.72);
+      border: 1px solid rgba(115, 142, 226, 0.36);
+      border-radius: 9px;
+      padding: 7px 12px;
+      cursor: pointer;
+      transition: all 140ms ease;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+
+    button:hover, .btn-link:hover {
+      border-color: var(--card-border-strong);
+      background: rgba(48, 68, 130, 0.85);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, rgba(47, 107, 255, 0.88), rgba(121, 90, 255, 0.88));
+      border-color: rgba(164, 180, 255, 0.55);
+    }
+
+    button.primary.active {
+      background: linear-gradient(135deg, rgba(255, 107, 134, 0.88), rgba(196, 78, 145, 0.88));
+      border-color: rgba(255, 165, 186, 0.65);
+    }
+
+    button.danger {
+      border-color: rgba(255, 107, 134, 0.45);
+      color: #ffd5de;
+      background: rgba(84, 24, 44, 0.55);
+    }
+
+    button.small {
+      padding: 4px 9px;
+      font-size: 11px;
+      border-radius: 7px;
+    }
+
+    button.preset-btn.active {
+      border-color: var(--accent-rh);
+      background: rgba(103, 76, 196, 0.36);
+      box-shadow: 0 0 12px rgba(179, 136, 255, 0.25);
+    }
+
+    /* Live 16:9 Preview */
+    .preview-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+
+    .preview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .preview-frame-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid rgba(98, 126, 210, 0.34);
+      background:
+        radial-gradient(circle at 22% 20%, rgba(47, 107, 255, 0.16), transparent 45%),
+        radial-gradient(circle at 78% 18%, rgba(179, 136, 255, 0.14), transparent 48%),
+        repeating-linear-gradient(
+          45deg,
+          rgba(16, 22, 46, 0.92),
+          rgba(16, 22, 46, 0.92) 12px,
+          rgba(10, 14, 30, 0.92) 12px,
+          rgba(10, 14, 30, 0.92) 24px
+        );
+    }
+
+    .preview-frame-wrap iframe {
+      width: 1920px;
+      height: 1080px;
+      border: 0;
+      transform-origin: top left;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Interactive 16:9 drag/resize stage overlay */
+    .preview-stage {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .compact-box {
+      position: absolute;
+      border: 1.5px dashed rgba(130, 172, 255, 0.88);
+      border-radius: 8px;
+      background: rgba(47, 107, 255, 0.06);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 16px rgba(47, 107, 255, 0.16);
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .compact-box:hover,
+    .compact-box.dragging {
+      border-style: solid;
+      border-color: #b388ff;
+      background: rgba(179, 136, 255, 0.10);
+    }
+
+    .compact-box-label {
+      position: absolute;
+      top: -22px;
+      left: 0;
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: #f0f4ff;
+      background: rgba(16, 24, 56, 0.90);
+      border: 1px solid rgba(145, 170, 255, 0.52);
+      border-radius: 6px;
+      padding: 1px 6px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .compact-wf-line {
+      position: absolute;
+      left: 4px;
+      right: 4px;
+      height: 0;
+      border-top: 1px dashed rgba(179, 136, 255, 0.55);
+      pointer-events: none;
+    }
+
+    .resize-handle {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #e9eeff;
+      border: 2px solid #2f6bff;
+      box-shadow: 0 0 8px rgba(47, 107, 255, 0.65);
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .resize-handle[data-corner="nw"] { left: -6px; top: -6px; cursor: nwse-resize; }
+    .resize-handle[data-corner="ne"] { right: -6px; top: -6px; cursor: nesw-resize; }
+    .resize-handle[data-corner="sw"] { left: -6px; bottom: -6px; cursor: nesw-resize; }
+    .resize-handle[data-corner="se"] { right: -6px; bottom: -6px; cursor: nwse-resize; }
+
+    .chord-hud-box {
+      position: absolute;
+      min-width: 82px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1.5px dashed rgba(179, 136, 255, 0.92);
+      background: rgba(78, 52, 160, 0.45);
+      color: #f4eeff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: center;
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+      white-space: nowrap;
+      box-shadow: 0 0 12px rgba(179, 136, 255, 0.36);
+    }
+
+    .snap-row {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+    }
+
+    .url-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(9, 14, 32, 0.72);
+      border: 1px solid rgba(98, 126, 210, 0.28);
+    }
+
+    .url-bar code {
+      flex: 1;
+      font-size: 11px;
+      color: #cfe0ff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Control Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: var(--radius);
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      backdrop-filter: blur(10px);
+    }
+
+    .card h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #dfe8ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(98, 126, 210, 0.2);
+      padding-bottom: 8px;
+    }
+
+    .card h2 span.tag {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      background: rgba(10, 15, 34, 0.7);
+      border: 1px solid rgba(98, 126, 210, 0.24);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 12px;
+      color: #d6e1ff;
+      font-weight: 600;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .val-badge {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      color: #e4ecff;
+      background: rgba(9, 13, 30, 0.78);
+      border: 1px solid rgba(110, 138, 220, 0.3);
+      padding: 2px 7px;
+      border-radius: 6px;
+      min-width: 54px;
+      text-align: center;
+    }
+
+    select, input[type="text"] {
+      width: 100%;
+      background: rgba(9, 14, 32, 0.85);
+      color: var(--text);
+      border: 1px solid rgba(110, 138, 220, 0.36);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-family: inherit;
+      font-size: 12px;
+      outline: none;
+    }
+
+    select:focus, input[type="text"]:focus {
+      border-color: var(--accent-rh);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #6b8cff;
+      cursor: pointer;
+    }
+
+    .range-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preset-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .color-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .color-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .color-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(9, 14, 32, 0.85);
+      border: 1px solid rgba(110, 138, 220, 0.32);
+      border-radius: 8px;
+      padding: 4px 6px;
+    }
+
+    input[type="color"] {
+      width: 24px;
+      height: 24px;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .color-hex {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 11px;
+      color: #dbe6ff;
+    }
+
+    .seg-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .seg-group button.active {
+      border-color: var(--accent-lh);
+      background: rgba(47, 107, 255, 0.28);
+      box-shadow: inset 0 0 0 1px rgba(120, 165, 255, 0.35);
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: rgba(9, 14, 32, 0.56);
+      border: 1px solid rgba(98, 126, 210, 0.22);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: rgba(64, 78, 120, 0.65);
+      border-radius: 999px;
+      border: 1px solid rgba(110, 138, 220, 0.35);
+      transition: 160ms ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      height: 16px;
+      width: 16px;
+      left: 2px;
+      top: 2px;
+      background: #e8eeff;
+      border-radius: 50%;
+      transition: 160ms ease;
+    }
+
+    .switch input:checked + .slider {
+      background: linear-gradient(135deg, var(--accent-lh), var(--accent-rh));
+      border-color: rgba(190, 175, 255, 0.75);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(18px);
+    }
+
+    .hidden-block {
+      display: none !important;
+    }
+
+    /* SYNCROOM HUD preview handle */
+    .syncroom-hud-box {
+      position: absolute;
+      min-width: 96px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      border: 1.5px dashed rgba(109, 226, 255, 0.92);
+      background: rgba(20, 74, 110, 0.48);
+      color: #e9faff;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-align: center;
+      pointer-events: auto;
+      cursor: move;
+      touch-action: none;
+      white-space: nowrap;
+      box-shadow: 0 0 12px rgba(109, 226, 255, 0.32);
+    }
+
+    /* Full-width SYNCROOM Section */
+    .syncroom-section {
+      gap: 14px;
+    }
+
+    .syncroom-top-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+    }
+
+    .sub-panel {
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(9, 14, 32, 0.56);
+      border: 1px solid rgba(98, 126, 210, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sub-panel h3 {
+      font-size: 12px;
+      font-weight: 700;
+      color: #d7e4ff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-banner {
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: rgba(14, 22, 48, 0.85);
+      border: 1px solid rgba(110, 138, 220, 0.3);
+      color: var(--muted);
+    }
+
+    .status-banner.ok {
+      color: #c7ffea;
+      border-color: rgba(60, 224, 155, 0.45);
+      background: rgba(16, 62, 48, 0.45);
+    }
+
+    .status-banner.warn {
+      color: #ffe2b0;
+      border-color: rgba(248, 183, 78, 0.5);
+      background: rgba(74, 48, 14, 0.45);
+    }
+
+    .roi-panel {
+      padding: 12px;
+      border-radius: 10px;
+      background: rgba(6, 10, 26, 0.82);
+      border: 1px solid rgba(109, 226, 255, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .roi-canvas-wrap {
+      width: 100%;
+      overflow: auto;
+      border-radius: 8px;
+      border: 1px solid rgba(110, 138, 220, 0.35);
+      background: #050814;
+      display: flex;
+      justify-content: center;
+    }
+
+    #roi-canvas {
+      display: block;
+      max-width: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    .roi-num-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 8px;
+    }
+
+    .roi-num-grid input[type="number"] {
+      width: 100%;
+      background: rgba(9, 14, 32, 0.88);
+      color: var(--text);
+      border: 1px solid rgba(110, 138, 220, 0.36);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 12px;
+    }
+
+    /* 8-Slot Manual Grid */
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(238px, 1fr));
+      gap: 10px;
+    }
+
+    .member-slot {
+      padding: 10px;
+      border-radius: 11px;
+      background: rgba(9, 14, 32, 0.66);
+      border: 1px solid rgba(98, 126, 210, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      cursor: pointer;
+      transition: border-color 140ms ease, box-shadow 140ms ease;
+    }
+
+    .member-slot.selected {
+      border-color: rgba(179, 136, 255, 0.85);
+      box-shadow: 0 0 0 1px rgba(179, 136, 255, 0.42), 0 0 16px rgba(179, 136, 255, 0.16);
+    }
+
+    .slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: #c7d6ff;
+    }
+
+    .slot-head-flags {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .slot-head-flags label {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .slot-body {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .slot-avatar-wrap {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1.5px dashed rgba(130, 160, 235, 0.55);
+      background: radial-gradient(circle at 35% 30%, rgba(28, 40, 82, 0.85), rgba(8, 12, 28, 0.95));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      font-size: 9px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.2;
+      padding: 2px;
+    }
+
+    .slot-avatar-wrap.has-img {
+      border-style: solid;
+      border-color: rgba(179, 136, 255, 0.72);
+      padding: 0;
+    }
+
+    .slot-avatar-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .slot-inputs {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slot-inputs select,
+    .slot-inputs input[type="text"] {
+      padding: 4px 7px;
+      font-size: 11px;
+      border-radius: 6px;
+    }
+
+    .slot-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .preset-bar input[type="text"] {
+      width: 210px;
+      padding: 6px 9px;
+    }
+
+    .saved-presets-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .saved-preset-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(24, 34, 72, 0.76);
+      border: 1px solid rgba(110, 138, 220, 0.34);
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Ellynight MIDI Overlay <span class="hint">88건반 전용 · Phase 1–4</span></h1>
+        <div class="sub">단일 경로: Yamaha P-115 → Cakewalk → loopMIDI (<code>Ellynight_MIDI_Out</code>) → Python</div>
+      </div>
+
+      <div class="status-strip">
+        <span class="pill" id="ws-pill"><span class="dot"></span><span id="ws-status-text">WS 연결 중...</span></span>
+        <span class="pill" id="midi-pill"><span class="dot"></span><span id="midi-status-text">MIDI 확인 중</span></span>
+        <span class="pill hidden-block" id="demo-pill"><span class="dot"></span>가상 데모 송출 중</span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-demo" class="primary" type="button">가상 데모 시작</button>
+        <button id="btn-panic" class="danger" type="button">Panic (All Off)</button>
+        <button id="btn-reset" type="button">기본값 복원</button>
+        <a class="btn-link" href="/overlay" target="_blank" rel="noopener">오버레이 열기 ↗</a>
+      </div>
+    </header>
+
+    <section class="preview-card">
+      <div class="preview-header">
+        <span id="preview-title">실시간 16:9 오버레이 프리뷰 (<code>/overlay</code> · 1920×1080 투명 배경)</span>
+        <span id="preview-meta">88건반 (A0~C8) · Sync Delay 70ms</span>
+      </div>
+      <div class="preview-frame-wrap" id="preview-wrap">
+        <iframe id="preview-iframe" src="/overlay" title="Ellynight Overlay Live Preview"></iframe>
+        <div class="preview-stage" id="preview-stage">
+          <div class="compact-box hidden-block" id="compact-box" title="드래그하여 이동 · 모서리 핸들로 크기 조절">
+            <span class="compact-box-label" id="compact-box-label">x:4% y:62% · 56%×34%</span>
+            <div class="compact-wf-line" id="compact-wf-line"></div>
+            <span class="resize-handle" data-corner="nw"></span>
+            <span class="resize-handle" data-corner="ne"></span>
+            <span class="resize-handle" data-corner="sw"></span>
+            <span class="resize-handle" data-corner="se"></span>
+          </div>
+          <div class="chord-hud-box hidden-block" id="chord-hud-box" title="드래그하여 코드 HUD 독립 좌표 이동">CHORD HUD</div>
+          <div class="syncroom-hud-box hidden-block" id="syncroom-hud-box" title="드래그하여 SYNCROOM HUD 위치 이동">SYNCROOM HUD</div>
+        </div>
+      </div>
+    </section>
+
+    <main class="grid">
+      <!-- MIDI & Sync Delay -->
+      <section class="card">
+        <h2>MIDI &amp; 싱크 딜레이 <span class="tag">단일 지연 큐</span></h2>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="midi-port-select">loopMIDI 입력 포트</label>
+            <button id="btn-refresh-ports" class="small" type="button">새로고침</button>
+          </div>
+          <select id="midi-port-select"></select>
+          <span class="hint" id="port-hint">Cakewalk 출력 포트를 <code>Ellynight_MIDI_Out</code>으로 설정하세요.</span>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="delay-slider">Sync Delay (오디오-MIDI 싱크)</label>
+            <span class="val-badge" id="delay-value">70 ms</span>
+          </div>
+          <div class="range-line">
+            <button id="delay-minus" class="small" type="button">-5ms</button>
+            <input id="delay-slider" type="range" min="0" max="300" step="1" value="70" />
+            <button id="delay-plus" class="small" type="button">+5ms</button>
+          </div>
+          <span class="hint"><code>note_on</code>, <code>note_off</code>, <code>cc64</code>, <code>chord_update</code> 전체가 동일 큐를 통과합니다.</span>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="split-slider">왼손/오른손 분할 기준음 (splitMidi)</label>
+            <span class="val-badge" id="split-value">C4 (60)</span>
+          </div>
+          <input id="split-slider" type="range" min="21" max="108" step="1" value="60" />
+        </div>
+      </section>
+
+      <!-- Appearance & Opacity -->
+      <section class="card">
+        <h2>건반 테마 &amp; 독립 투명도 <span class="tag">Layer 1 분리</span></h2>
+
+        <div class="field">
+          <label>원클릭 테마 프리셋</label>
+          <div class="preset-row">
+            <button class="preset-btn" data-preset="midnight_glass" type="button">심야 글래스</button>
+            <button class="preset-btn" data-preset="silver_white" type="button">실버 화이트</button>
+            <button class="preset-btn" data-preset="pure_dark" type="button">퓨어 다크</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="opacity-slider">건반 베이스 투명도 (keyboardOpacity)</label>
+            <span class="val-badge" id="opacity-value">85%</span>
+          </div>
+          <input id="opacity-slider" type="range" min="0" max="100" step="1" value="85" />
+          <span class="hint">투명도를 낮춰도 눌린 건반 발광·워터폴·별빛 스파크 선명도는 100% 유지됩니다.</span>
+        </div>
+
+        <div class="color-grid">
+          <div class="color-item">
+            <label for="white-key-color">흰 건반</label>
+            <div class="color-box">
+              <input id="white-key-color" type="color" value="#161E3A" />
+              <span class="color-hex" id="white-key-hex">#161E3A</span>
+            </div>
+          </div>
+          <div class="color-item">
+            <label for="black-key-color">검은 건반</label>
+            <div class="color-box">
+              <input id="black-key-color" type="color" value="#090D1D" />
+              <span class="color-hex" id="black-key-hex">#090D1D</span>
+            </div>
+          </div>
+          <div class="color-item">
+            <label for="border-key-color">테두리</label>
+            <div class="color-box">
+              <input id="border-key-color" type="color" value="#475A99" />
+              <span class="color-hex" id="border-key-hex">#475A99</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Effect Colors & Toggles -->
+      <section class="card">
+        <h2>이펙트 색상 &amp; 시각화 <span class="tag">HSL 자동 파생</span></h2>
+
+        <div class="field">
+          <label>이펙트 색상 모드</label>
+          <div class="seg-group">
+            <button id="mode-split" type="button">왼손 / 오른손 분할</button>
+            <button id="mode-single" type="button">단일 컬러</button>
+          </div>
+        </div>
+
+        <div id="split-colors-block" class="field">
+          <div class="field-row">
+            <span class="hint">오드아이 기본 배색</span>
+            <button id="btn-odd-eye" class="small" type="button">기본값 (#2F6BFF / #B388FF)</button>
+          </div>
+          <div class="seg-group">
+            <div class="color-item">
+              <label for="lh-color">왼손 (&lt; split)</label>
+              <div class="color-box">
+                <input id="lh-color" type="color" value="#2F6BFF" />
+                <span class="color-hex" id="lh-hex">#2F6BFF</span>
+              </div>
+            </div>
+            <div class="color-item">
+              <label for="rh-color">오른손 (≥ split)</label>
+              <div class="color-box">
+                <input id="rh-color" type="color" value="#B388FF" />
+                <span class="color-hex" id="rh-hex">#B388FF</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="single-color-block" class="field hidden-block">
+          <label for="single-color">단일 이펙트 컬러</label>
+          <div class="color-box">
+            <input id="single-color" type="color" value="#5B8CFF" />
+            <span class="color-hex" id="single-hex">#5B8CFF</span>
+          </div>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <label for="toggle-waterfall">워터폴 노트 바</label>
+            <div class="hint">상단 35% 자동 알파 페이드아웃</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-waterfall" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <label for="toggle-sparks">별빛 스파크 파티클</label>
+            <div class="hint">타건 시 4각 별빛 입자 발광</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-sparks" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Layout & Compact Card -->
+      <section class="card">
+        <h2>레이아웃 &amp; 컴팩트 카드 <span class="tag">자율 배치</span></h2>
+
+        <div class="field">
+          <label>오버레이 레이아웃 모드</label>
+          <div class="seg-group">
+            <button id="layout-full-btn" type="button">풀바 모드 (full)</button>
+            <button id="layout-compact-btn" type="button">컴팩트 카드 (compact)</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>OBS 직접 리사이즈 URL</label>
+          <div class="url-bar">
+            <code id="fit-url-text">/overlay?mode=compact&amp;fit=1</code>
+            <button id="btn-copy-fit-url" class="small" type="button">복사</button>
+            <a class="btn-link small" href="/overlay?mode=compact&fit=1" target="_blank" rel="noopener">열기 ↗</a>
+          </div>
+          <span class="hint"><code>fit=1</code>은 뷰포트 100% 맞춤 + <code>ResizeObserver</code>/<code>devicePixelRatio</code> 연동으로 OBS에서 직접 늘려도 선명합니다.</span>
+        </div>
+
+        <div id="compact-controls-block" class="field hidden-block" style="gap: 10px;">
+          <div class="field">
+            <label>빠른 모서리 스냅</label>
+            <div class="snap-row">
+              <button class="small snap-btn" data-snap="bl" type="button">좌하단</button>
+              <button class="small snap-btn" data-snap="br" type="button">우하단</button>
+              <button class="small snap-btn" data-snap="tl" type="button">좌상단</button>
+              <button class="small snap-btn" data-snap="tr" type="button">우상단</button>
+              <button class="small snap-btn" data-snap="bc" type="button">하단중앙</button>
+            </div>
+          </div>
+
+          <div class="seg-group">
+            <div class="field">
+              <div class="field-row">
+                <label for="compact-x-slider">X 위치</label>
+                <span class="val-badge" id="compact-x-value">4%</span>
+              </div>
+              <input id="compact-x-slider" type="range" min="0" max="80" step="1" value="4" />
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="compact-y-slider">Y 위치</label>
+                <span class="val-badge" id="compact-y-value">62%</span>
+              </div>
+              <input id="compact-y-slider" type="range" min="0" max="90" step="1" value="62" />
+            </div>
+          </div>
+
+          <div class="seg-group">
+            <div class="field">
+              <div class="field-row">
+                <label for="compact-w-slider">너비 (Width)</label>
+                <span class="val-badge" id="compact-w-value">56%</span>
+              </div>
+              <input id="compact-w-slider" type="range" min="20" max="100" step="1" value="56" />
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="compact-h-slider">높이 (Height)</label>
+                <span class="val-badge" id="compact-h-value">34%</span>
+              </div>
+              <input id="compact-h-slider" type="range" min="10" max="100" step="1" value="34" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="compact-wf-slider">워터폴 비율 (waterfallRatio)</label>
+              <span class="val-badge" id="compact-wf-value">65%</span>
+            </div>
+            <input id="compact-wf-slider" type="range" min="0" max="85" step="1" value="65" />
+            <span class="hint">위 16:9 프리뷰에서 카드 박스를 마우스로 드래그하거나 모서리 핸들로 크기를 조절할 수 있습니다.</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Chord HUD -->
+      <section class="card">
+        <h2>실시간 코드 HUD <span class="tag">Short-Circuit</span></h2>
+
+        <div class="toggle-row">
+          <div>
+            <label for="toggle-chord">코드 HUD 활성화</label>
+            <div class="hint">OFF 시 UI 숨김 + 코드 판별 연산 완전 건너뜀</div>
+          </div>
+          <label class="switch">
+            <input id="toggle-chord" type="checkbox" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label>최소 인식 음 수 (minNotes)</label>
+          <div class="seg-group">
+            <button id="min-notes-3" type="button">3음 이상 (기본)</button>
+            <button id="min-notes-2" type="button">2음 파워코드 허용</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="debounce-slider">깜빡임 방지 디바운스 (debounceMs)</label>
+            <span class="val-badge" id="debounce-value">40 ms</span>
+          </div>
+          <input id="debounce-slider" type="range" min="0" max="150" step="5" value="40" />
+          <span class="hint">아르페지오/경과음으로 인한 코드 깜빡임을 억제합니다 (권장 30~50ms).</span>
+        </div>
+
+        <div class="field">
+          <label>코드 HUD 위치 모드</label>
+          <div class="seg-group">
+            <button id="chord-pos-auto" type="button">자동 스냅/클램핑</button>
+            <button id="chord-pos-custom" type="button">독립 좌표 배치</button>
+          </div>
+        </div>
+
+        <div id="chord-custom-pos-block" class="seg-group hidden-block">
+          <div class="field">
+            <div class="field-row">
+              <label for="chord-x-slider">HUD X</label>
+              <span class="val-badge" id="chord-x-value">4%</span>
+            </div>
+            <input id="chord-x-slider" type="range" min="0" max="100" step="1" value="4" />
+          </div>
+          <div class="field">
+            <div class="field-row">
+              <label for="chord-y-slider">HUD Y</label>
+              <span class="val-badge" id="chord-y-value">50%</span>
+            </div>
+            <input id="chord-y-slider" type="range" min="0" max="100" step="1" value="50" />
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- SYNCROOM Session Member HUD (Phase 4: Max 8 Members) -->
+    <section class="card syncroom-section">
+      <h2>
+        SYNCROOM 세션 멤버 HUD (최대 8명)
+        <span class="tag">PrintWindow + RapidOCR + Ctrl+V 수동 8슬롯</span>
+      </h2>
+
+      <div class="syncroom-top-grid">
+        <!-- Display & Position -->
+        <div class="sub-panel">
+          <h3>표시 및 배치</h3>
+          <div class="toggle-row">
+            <div>
+              <label for="toggle-sr-enabled">SYNCROOM HUD 활성화</label>
+              <div class="hint">URL <code>?syncroom=0|1</code>로 씬별 오버라이드 가능</div>
+            </div>
+            <label class="switch">
+              <input id="toggle-sr-enabled" type="checkbox" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <label for="toggle-sr-hide-self">본인 제외 (hideSelf)</label>
+              <div class="hint"><code>본인</code> 체크된 슬롯을 오버레이에서 숨김</div>
+            </div>
+            <label class="switch">
+              <input id="toggle-sr-hide-self" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="field">
+            <label>배치 방향</label>
+            <div class="seg-group">
+              <button id="sr-orient-vertical" type="button">세로형 (vertical)</button>
+              <button id="sr-orient-horizontal" type="button">가로형 (horizontal)</button>
+            </div>
+          </div>
+
+          <div class="seg-group">
+            <div class="field">
+              <div class="field-row">
+                <label for="sr-x-slider">X 위치</label>
+                <span class="val-badge" id="sr-x-value">2%</span>
+              </div>
+              <input id="sr-x-slider" type="range" min="0" max="100" step="1" value="2" />
+            </div>
+            <div class="field">
+              <div class="field-row">
+                <label for="sr-y-slider">Y 위치</label>
+                <span class="val-badge" id="sr-y-value">6%</span>
+              </div>
+              <input id="sr-y-slider" type="range" min="0" max="100" step="1" value="6" />
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-row">
+              <label for="sr-scale-slider">크기 배율 (scale)</label>
+              <span class="val-badge" id="sr-scale-value">1.00×</span>
+            </div>
+            <input id="sr-scale-slider" type="range" min="50" max="200" step="5" value="100" />
+          </div>
+        </div>
+
+        <!-- Auto Scan & Calibration Trigger -->
+        <div class="sub-panel">
+          <h3>자동 창 캡처 &amp; 스캔 (최대 8행)</h3>
+
+          <div class="field">
+            <label for="sr-keyword-input">SYNCROOM 창 제목 키워드</label>
+            <input id="sr-keyword-input" type="text" value="SYNCROOM" placeholder="예: SYNCROOM" />
+          </div>
+
+          <div class="field">
+            <label for="sr-watch-select">자동 감시 주기 (autoWatchSec)</label>
+            <select id="sr-watch-select">
+              <option value="0">끄기 (수동 스캔)</option>
+              <option value="5">5초마다 자동 스캔</option>
+              <option value="10">10초마다 자동 스캔</option>
+              <option value="15">15초마다 자동 스캔</option>
+              <option value="30">30초마다 자동 스캔</option>
+              <option value="60">60초마다 자동 스캔</option>
+            </select>
+          </div>
+
+          <div class="seg-group">
+            <button id="btn-sr-capture" type="button">창 캡처 · ROI 보정</button>
+            <button id="btn-sr-scan" class="primary" type="button">멤버 스캔</button>
+          </div>
+
+          <div class="status-banner" id="sr-scan-status">
+            SYNCROOM 창이 켜져 있고 최소화되지 않은 상태에서 [창 캡처 · ROI 보정]을 눌러 첫 번째 멤버 행을 지정하세요.
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive ROI Calibration Panel -->
+      <div class="roi-panel hidden-block" id="roi-calibration-panel">
+        <div class="field-row">
+          <span class="hint">캡처 이미지 위에서 <strong>첫 번째 멤버 행 영역(ROI)</strong>을 드래그하면 최대 8개 행 가이드가 자동 표시됩니다.</span>
+          <div style="display:flex; gap:6px;">
+            <button id="btn-roi-save" class="small primary" type="button">ROI 저장</button>
+            <button id="btn-roi-close" class="small" type="button">닫기</button>
+          </div>
+        </div>
+        <div class="roi-canvas-wrap">
+          <canvas id="roi-canvas"></canvas>
+        </div>
+        <div class="roi-num-grid">
+          <div class="field">
+            <label for="roi-x-input">roiX</label>
+            <input id="roi-x-input" type="number" min="0" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="roi-y-input">roiY</label>
+            <input id="roi-y-input" type="number" min="0" step="1" value="0" />
+          </div>
+          <div class="field">
+            <label for="roi-w-input">rowWidth</label>
+            <input id="roi-w-input" type="number" min="40" step="1" value="140" />
+          </div>
+          <div class="field">
+            <label for="roi-h-input">rowHeight</label>
+            <input id="roi-h-input" type="number" min="40" step="1" value="150" />
+          </div>
+          <div class="field">
+            <label for="roi-r-input">avatarRadius</label>
+            <input id="roi-r-input" type="number" min="16" step="1" value="42" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 8-Slot Manual / Hybrid Backup -->
+      <div class="sub-panel">
+        <h3>
+          <span>수동 / 반자동 멤버 슬롯 (최대 8명 · <code>Win+Shift+S</code> 후 <code>Ctrl+V</code> 붙여넣기)</span>
+          <button id="btn-sr-clear-all" class="small danger" type="button">전체 슬롯 비우기</button>
+        </h3>
+        <div class="hint">슬롯 카드를 클릭해 선택한 뒤 <code>Ctrl+V</code>로 이미지를 붙여넣으면 즉시 원형 투명 크롭(128×128 PNG)이 적용됩니다.</div>
+        <div class="slots-grid" id="syncroom-slots-grid"></div>
+      </div>
+
+      <!-- Fixed Ensemble Member Presets -->
+      <div class="sub-panel">
+        <h3>고정 합주 멤버 프리셋 (최대 8명 저장)</h3>
+        <div class="preset-bar">
+          <input id="sr-preset-name" type="text" placeholder="프리셋 이름 (예: 금요 합주팀)" maxlength="40" />
+          <button id="btn-sr-preset-save" class="small primary" type="button">현재 8슬롯 프리셋 저장</button>
+        </div>
+        <div class="saved-presets-list" id="sr-presets-list">
+          <span class="hint">저장된 프리셋이 없습니다.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/js/control_app.js"></script>
+</body>
+</html>

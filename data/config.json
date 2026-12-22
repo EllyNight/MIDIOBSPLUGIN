@@ -1,0 +1,56 @@
+{
+  "midi": {
+    "portName": "Ellynight_MIDI_Out",
+    "delayMs": 70,
+    "splitMidi": 60
+  },
+  "layout": {
+    "mode": "full",
+    "compact": {
+      "x": 0.04,
+      "y": 0.62,
+      "width": 0.56,
+      "height": 0.34,
+      "waterfallRatio": 0.65
+    }
+  },
+  "appearance": {
+    "preset": "midnight_glass",
+    "keyboardOpacity": 0.85,
+    "whiteKeyColor": "#161E3A",
+    "blackKeyColor": "#090D1D",
+    "keyBorderColor": "#475A99",
+    "effectColorMode": "split",
+    "singleEffectColor": "#5B8CFF",
+    "leftHandColor": "#2F6BFF",
+    "rightHandColor": "#B388FF",
+    "showWaterfall": true,
+    "showSparks": true
+  },
+  "chordHud": {
+    "enabled": true,
+    "minNotes": 3,
+    "debounceMs": 40,
+    "positionMode": "auto",
+    "customX": 0.04,
+    "customY": 0.5
+  },
+  "syncroomHud": {
+    "enabled": false,
+    "orientation": "vertical",
+    "hideSelf": true,
+    "x": 0.02,
+    "y": 0.06,
+    "scale": 1.0,
+    "autoWatchSec": 0,
+    "calibration": {
+      "windowTitleKeyword": "SYNCROOM",
+      "roiX": 0,
+      "roiY": 0,
+      "rowWidth": 140,
+      "rowHeight": 150,
+      "avatarRadius": 42
+    },
+    "members": []
+  }
+}

@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ellynight MIDI Overlay</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: "Segoe UI", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+      color: #e9efff;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #piano-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: transparent;
+    }
+
+    /* Midnight Glass Floating Chord HUD */
+    #chord-hud {
+      position: fixed;
+      left: 0;
+      top: 0;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 20px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(16, 22, 48, 0.78), rgba(8, 12, 28, 0.68));
+      border: 1px solid rgba(110, 138, 220, 0.42);
+      box-shadow:
+        0 10px 32px rgba(3, 6, 18, 0.48),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14),
+        0 0 24px rgba(79, 123, 255, 0.16);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      opacity: 1;
+      transition: opacity 200ms ease;
+      pointer-events: none;
+      z-index: 10;
+      max-width: calc(100vw - 24px);
+    }
+
+    #chord-hud.hidden {
+      opacity: 0;
+    }
+
+    #chord-hud.compact-hud {
+      gap: 10px;
+      padding: 7px 12px;
+      border-radius: 12px;
+    }
+
+    #chord-hud.compact-hud .chord-main {
+      min-width: 82px;
+    }
+
+    #chord-hud.compact-hud .chord-label {
+      font-size: 9px;
+    }
+
+    #chord-hud.compact-hud #chord-name {
+      font-size: 21px;
+      min-height: 23px;
+    }
+
+    #chord-hud.compact-hud #chord-name.empty {
+      font-size: 16px;
+    }
+
+    #chord-hud.compact-hud .hud-divider {
+      height: 28px;
+    }
+
+    #chord-hud.compact-hud .chord-meta {
+      min-width: 88px;
+      gap: 4px;
+    }
+
+    #chord-hud.compact-hud .history-chip {
+      font-size: 10px;
+      padding: 1px 6px;
+    }
+
+    .chord-main {
+      display: flex;
+      flex-direction: column;
+      min-width: 132px;
+    }
+
+    .chord-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(167, 186, 242, 0.72);
+      margin-bottom: 2px;
+    }
+
+    #chord-name {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.02em;
+      background: linear-gradient(180deg, #ffffff 0%, #dbe5ff 55%, #b388ff 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 0 12px rgba(130, 160, 255, 0.45));
+      min-height: 34px;
+    }
+
+    #chord-name.empty {
+      color: rgba(154, 174, 224, 0.34);
+      background: none;
+      filter: none;
+      font-size: 22px;
+      letter-spacing: 0.08em;
+    }
+
+    .hud-divider {
+      width: 1px;
+      height: 40px;
+      background: linear-gradient(180deg, transparent, rgba(130, 160, 235, 0.4), transparent);
+    }
+
+    .chord-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 140px;
+    }
+
+    .history-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 22px;
+      flex-wrap: nowrap;
+    }
+
+    .history-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: rgba(206, 219, 255, 0.78);
+      background: rgba(45, 62, 120, 0.38);
+      border: 1px solid rgba(110, 138, 220, 0.28);
+      white-space: nowrap;
+    }
+
+    .history-chip:first-child {
+      color: #e4ecff;
+      background: rgba(79, 123, 255, 0.24);
+      border-color: rgba(145, 170, 255, 0.45);
+    }
+
+    .pedal-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    #pedal-lamp {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: rgba(170, 186, 230, 0.55);
+      background: rgba(18, 26, 54, 0.55);
+      border: 1px solid rgba(90, 114, 180, 0.28);
+      transition: all 140ms ease;
+    }
+
+    #pedal-lamp .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(140, 158, 206, 0.35);
+      transition: all 140ms ease;
+    }
+
+    #pedal-lamp.active {
+      color: #f4eeff;
+      background: rgba(145, 108, 255, 0.28);
+      border-color: rgba(179, 136, 255, 0.78);
+      box-shadow: 0 0 12px rgba(179, 136, 255, 0.42);
+    }
+
+    #pedal-lamp.active .dot {
+      background: #e1d0ff;
+      box-shadow: 0 0 8px #c49eff;
+    }
+
+    /* Midnight Glass SYNCROOM Session Member HUD (up to 8 members) */
+    #syncroom-hud {
+      position: fixed;
+      left: 24px;
+      top: 48px;
+      display: flex;
+      gap: 10px;
+      padding: 10px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(13, 19, 44, 0.72), rgba(7, 10, 24, 0.62));
+      border: 1px solid rgba(110, 138, 220, 0.34);
+      box-shadow:
+        0 10px 28px rgba(3, 6, 18, 0.44),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      pointer-events: none;
+      z-index: 8;
+      opacity: 1;
+      transition: opacity 220ms ease;
+    }
+
+    #syncroom-hud.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    #syncroom-hud.vertical {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #syncroom-hud.vertical.wrap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, auto);
+      justify-items: center;
+      gap: 8px 10px;
+    }
+
+    #syncroom-hud.horizontal {
+      flex-direction: row;
+      flex-wrap: nowrap;
+      align-items: flex-start;
+    }
+
+    .sr-member {
+      --sr-color: #8fa8ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 72px;
+    }
+
+    .sr-avatar-ring {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      padding: 2px;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.18), rgba(14, 20, 44, 0.85));
+      border: 2px solid var(--sr-color);
+      box-shadow:
+        0 0 14px color-mix(in srgb, var(--sr-color) 48%, transparent),
+        inset 0 0 8px rgba(255, 255, 255, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .sr-avatar-img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .sr-avatar-fallback {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, rgba(47, 72, 140, 0.9), rgba(12, 16, 38, 0.95));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 800;
+      color: #f0f4ff;
+      letter-spacing: 0.04em;
+    }
+
+    .sr-session-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 999px;
+      color: #f5f8ff;
+      background: rgba(12, 18, 42, 0.86);
+      border: 1px solid var(--sr-color);
+      box-shadow: 0 0 10px color-mix(in srgb, var(--sr-color) 36%, transparent);
+      white-space: nowrap;
+      line-height: 1.2;
+    }
+
+    .sr-member-name {
+      font-size: 9px;
+      font-weight: 600;
+      color: rgba(214, 226, 255, 0.82);
+      max-width: 78px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="piano-canvas" aria-label="88-key MIDI Piano Overlay"></canvas>
+
+  <div id="syncroom-hud" class="hidden" aria-label="SYNCROOM Members HUD"></div>
+
+  <div id="chord-hud" aria-live="polite">
+    <div class="chord-main">
+      <span class="chord-label">CHORD</span>
+      <span id="chord-name" class="empty">···</span>
+    </div>
+    <div class="hud-divider"></div>
+    <div class="chord-meta">
+      <div class="history-row" id="chord-history"></div>
+      <div class="pedal-row">
+        <span id="pedal-lamp"><span class="dot"></span>PEDAL</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/sync_queue.js"></script>
+  <script src="/js/chord_engine.js"></script>
+  <script src="/js/piano_renderer.js"></script>
+  <script src="/js/syncroom_hud.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      const params = new URLSearchParams(window.location.search);
+      const chordOverrideParam = params.get("chord");
+      const syncroomOverrideParam = params.get("syncroom");
+      const modeParamRaw = params.get("mode");
+      const modeParam = modeParamRaw === "full" || modeParamRaw === "compact" ? modeParamRaw : null;
+      const fitParam = params.get("fit") === "1";
+      let chordOverrideActive = chordOverrideParam === "0" || chordOverrideParam === "1";
+      let syncroomOverrideActive = syncroomOverrideParam === "0" || syncroomOverrideParam === "1";
+      let initialConfigSeen = false;
+
+      const canvas = document.getElementById("piano-canvas");
+      const syncroomHudEl = document.getElementById("syncroom-hud");
+      const chordHudEl = document.getElementById("chord-hud");
+      const chordNameEl = document.getElementById("chord-name");
+      const chordHistoryEl = document.getElementById("chord-history");
+      const pedalLampEl = document.getElementById("pedal-lamp");
+
+      const syncQueue = new window.SyncQueue(70);
+      const chordEngine = new window.ChordEngine({ enabled: true, minNotes: 3, debounceMs: 40 });
+      const renderer = new window.PianoRenderer(canvas);
+      const syncroomHud = new window.SyncroomHud(syncroomHudEl);
+      renderer.setLayoutOverride({ mode: modeParam, fit: fitParam });
+
+      let currentConfig = {
+        midi: { portName: "Ellynight_MIDI_Out", delayMs: 70, splitMidi: 60 },
+        layout: { mode: "full", compact: { x: 0.04, y: 0.62, width: 0.56, height: 0.34, waterfallRatio: 0.65 } },
+        appearance: {
+          preset: "midnight_glass",
+          keyboardOpacity: 0.85,
+          whiteKeyColor: "#161E3A",
+          blackKeyColor: "#090D1D",
+          keyBorderColor: "#475A99",
+          effectColorMode: "split",
+          singleEffectColor: "#5B8CFF",
+          leftHandColor: "#2F6BFF",
+          rightHandColor: "#B388FF",
+          showWaterfall: true,
+          showSparks: true,
+        },
+        chordHud: { enabled: true, minNotes: 3, debounceMs: 40, positionMode: "auto", customX: 0.04, customY: 0.5 },
+      };
+
+      let lastConfigChordEnabled = null;
+      let lastConfigSyncroomEnabled = null;
+      let delayedPedalDown = false;
+      let lastChordDisplay = "";
+      let lastHistoryKey = "";
+
+      function getViewportSize() {
+        return {
+          vw: document.documentElement.clientWidth || window.innerWidth,
+          vh: document.documentElement.clientHeight || window.innerHeight,
+        };
+      }
+
+      function positionChordHud() {
+        const g = renderer.geo;
+        const { vw, vh } = getViewportSize();
+        const margin = 12;
+        const gap = 12;
+
+        const useCompactHud = (renderer.fitViewport && vw < 760) || (g.mode === "compact" && g.cardW < 520);
+        chordHudEl.classList.toggle("compact-hud", useCompactHud);
+
+        const hudW = chordHudEl.offsetWidth || (useCompactHud ? 210 : 300);
+        const hudH = chordHudEl.offsetHeight || (useCompactHud ? 48 : 66);
+
+        const chordCfg = currentConfig.chordHud || {};
+        let x;
+        let y;
+        let placement = "above";
+
+        if (chordCfg.positionMode === "custom" && !renderer.fitViewport) {
+          x = (Number.isFinite(Number(chordCfg.customX)) ? Number(chordCfg.customX) : 0.04) * vw;
+          y = (Number.isFinite(Number(chordCfg.customY)) ? Number(chordCfg.customY) : 0.5) * vh;
+          placement = "custom";
+        } else if (g.mode === "compact" && renderer.fitViewport) {
+          // OBS ?mode=compact&fit=1: place cleanly inside top-left of viewport card
+          x = g.cardX + 12;
+          y = g.cardY + 10;
+          placement = "inside";
+        } else if (g.mode === "compact") {
+          const spaceAbove = g.cardY - margin;
+          const spaceBelow = vh - (g.cardY + g.cardH) - margin;
+          const spaceLeft = g.cardX - margin;
+          const spaceRight = vw - (g.cardX + g.cardW) - margin;
+          const alignRight = g.cardX + g.cardW * 0.5 > vw * 0.5;
+          const alignedX = alignRight ? g.cardX + g.cardW - hudW : g.cardX;
+
+          if (spaceAbove >= hudH + gap) {
+            x = alignedX;
+            y = g.cardY - hudH - gap;
+            placement = "above";
+          } else if (spaceBelow >= hudH + gap) {
+            x = alignedX;
+            y = g.cardY + g.cardH + gap;
+            placement = "below";
+          } else if (spaceRight >= hudW + gap || spaceLeft >= hudW + gap) {
+            if (spaceRight >= spaceLeft) {
+              x = g.cardX + g.cardW + gap;
+              placement = "right";
+            } else {
+              x = g.cardX - hudW - gap;
+              placement = "left";
+            }
+            y = g.cardY;
+          } else {
+            x = g.cardX + 12;
+            y = g.cardY + 12;
+            placement = "inside";
+          }
+        } else {
+          // Full-bar mode: anchored above left side of 88-key bar
+          x = g.kbX + 4;
+          y = g.kbY - hudH - 18;
+          placement = "above";
+        }
+
+        // Hard viewport boundary clamp so Chord HUD is NEVER clipped at any edge
+        const maxX = Math.max(margin, vw - hudW - margin);
+        const maxY = Math.max(margin, vh - hudH - margin);
+        x = Math.max(margin, Math.min(maxX, Math.round(x)));
+        y = Math.max(margin, Math.min(maxY, Math.round(y)));
+
+        chordHudEl.style.left = `${x}px`;
+        chordHudEl.style.top = `${y}px`;
+        chordHudEl.style.bottom = "auto";
+        chordHudEl.dataset.placement = placement;
+        chordHudEl.dataset.rect = `${x},${y},${hudW},${hudH}`;
+      }
+
+      function updateChordHudVisibility(enabled) {
+        if (enabled) {
+          chordHudEl.classList.remove("hidden");
+        } else {
+          chordHudEl.classList.add("hidden");
+          clearChordHudText();
+        }
+      }
+
+      function clearChordHudText() {
+        lastChordDisplay = "";
+        lastHistoryKey = "";
+        chordNameEl.textContent = "···";
+        chordNameEl.classList.add("empty");
+        chordHistoryEl.innerHTML = "";
+        pedalLampEl.classList.remove("active");
+        delayedPedalDown = false;
+      }
+
+      function renderChordUpdate(evt) {
+        if (!chordEngine.enabled) return;
+
+        const name = evt.chord || "";
+        if (name !== lastChordDisplay) {
+          lastChordDisplay = name;
+          if (name) {
+            chordNameEl.textContent = name;
+            chordNameEl.classList.remove("empty");
+          } else {
+            chordNameEl.textContent = "···";
+            chordNameEl.classList.add("empty");
+          }
+        }
+
+        const hist = Array.isArray(evt.history) ? evt.history : [];
+        const histKey = hist.join("|");
+        if (histKey !== lastHistoryKey) {
+          lastHistoryKey = histKey;
+          chordHistoryEl.innerHTML = "";
+          for (let i = 0; i < Math.min(4, hist.length); i++) {
+            const chip = document.createElement("span");
+            chip.className = "history-chip";
+            chip.textContent = hist[i];
+            chordHistoryEl.appendChild(chip);
+          }
+        }
+      }
+
+      function applyConfig(cfg) {
+        if (!cfg || typeof cfg !== "object") return;
+        currentConfig = cfg;
+
+        if (cfg.midi && cfg.midi.delayMs !== undefined) {
+          syncQueue.setDelay(cfg.midi.delayMs);
+        }
+
+        renderer.setConfig(cfg);
+
+        const serverChordEnabled = !(cfg.chordHud && cfg.chordHud.enabled === false);
+        let effectiveChordEnabled = serverChordEnabled;
+
+        // URL ?chord=0|1 overrides initial scene default, while live server toggles still take effect later
+        if (chordOverrideActive) {
+          if (!initialConfigSeen) {
+            effectiveChordEnabled = chordOverrideParam === "1";
+          } else if (lastConfigChordEnabled !== null && serverChordEnabled !== lastConfigChordEnabled) {
+            chordOverrideActive = false;
+            effectiveChordEnabled = serverChordEnabled;
+          } else {
+            effectiveChordEnabled = chordOverrideParam === "1";
+          }
+        }
+        const serverSyncroomEnabled = Boolean(cfg.syncroomHud && cfg.syncroomHud.enabled);
+        let effectiveSyncroomEnabled = serverSyncroomEnabled;
+        if (syncroomOverrideActive) {
+          if (!initialConfigSeen) {
+            effectiveSyncroomEnabled = syncroomOverrideParam === "1";
+          } else if (lastConfigSyncroomEnabled !== null && serverSyncroomEnabled !== lastConfigSyncroomEnabled) {
+            syncroomOverrideActive = false;
+            effectiveSyncroomEnabled = serverSyncroomEnabled;
+          } else {
+            effectiveSyncroomEnabled = syncroomOverrideParam === "1";
+          }
+        }
+        lastConfigSyncroomEnabled = serverSyncroomEnabled;
+        if (cfg.syncroomHud) {
+          syncroomHud.setConfig(cfg.syncroomHud, effectiveSyncroomEnabled);
+        }
+
+        initialConfigSeen = true;
+        lastConfigChordEnabled = serverChordEnabled;
+
+        chordEngine.setConfig({
+          enabled: effectiveChordEnabled,
+          minNotes: cfg.chordHud ? cfg.chordHud.minNotes : 3,
+          debounceMs: cfg.chordHud ? cfg.chordHud.debounceMs : 40,
+        });
+        updateChordHudVisibility(effectiveChordEnabled);
+        positionChordHud();
+      }
+
+      function dispatchDelayedEvent(evt, dueAt) {
+        if (evt.event === "chord_update") {
+          renderChordUpdate(evt);
+          return;
+        }
+        if (evt.event === "cc64") {
+          delayedPedalDown = Boolean(evt.pressed !== undefined ? evt.pressed : evt.value >= 64);
+          pedalLampEl.classList.toggle("active", delayedPedalDown);
+        }
+        renderer.onMidiEvent(evt, dueAt);
+      }
+
+      function handleMidiEvent(evt) {
+        if (!evt || typeof evt !== "object") return;
+        if (evt.event === "panic") {
+          syncQueue.clear();
+          chordEngine.reset();
+          renderer.panic();
+          clearChordHudText();
+          return;
+        }
+
+        const now = performance.now();
+        // Single unified delay queue path
+        syncQueue.enqueue(evt, now);
+        // Short-circuits immediately inside chordEngine if disabled
+        chordEngine.onRawMidi(evt, now);
+      }
+
+      // Main 60fps animation loop
+      function tick(now) {
+        const chordEvt = chordEngine.poll(now);
+        if (chordEvt) {
+          // Enqueue chord_update into the EXACT same delay queue as MIDI events
+          syncQueue.enqueue(chordEvt, chordEvt.emitAt);
+        }
+
+        syncQueue.drain(now, dispatchDelayedEvent);
+        renderer.render(now);
+        requestAnimationFrame(tick);
+      }
+
+      // Responsive canvas sizing with ResizeObserver + devicePixelRatio watcher
+      function handleResize() {
+        const { vw, vh } = getViewportSize();
+        renderer.resize(vw, vh);
+        positionChordHud();
+        syncroomHud.position();
+      }
+      window.addEventListener("resize", handleResize);
+
+      if (window.ResizeObserver) {
+        const rootObserver = new ResizeObserver(() => handleResize());
+        rootObserver.observe(document.documentElement);
+
+        const hudObserver = new ResizeObserver(() => positionChordHud());
+        hudObserver.observe(chordHudEl);
+      }
+
+      let dprMedia = null;
+      function watchDpr() {
+        if (!window.matchMedia) return;
+        if (dprMedia && dprMedia.removeEventListener) {
+          dprMedia.removeEventListener("change", onDprChange);
+        }
+        dprMedia = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+        if (dprMedia.addEventListener) {
+          dprMedia.addEventListener("change", onDprChange);
+        }
+      }
+      function onDprChange() {
+        handleResize();
+        watchDpr();
+      }
+      watchDpr();
+      handleResize();
+
+      // WebSocket connection with silent auto-reconnect
+      let ws = null;
+      let reconnectDelay = 500;
+      let wsConnected = false;
+
+      function connectWs() {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        const url = `${proto}//${location.host}/ws`;
+        try {
+          ws = new WebSocket(url);
+        } catch (_err) {
+          scheduleReconnect();
+          return;
+        }
+
+        ws.addEventListener("open", () => {
+          wsConnected = true;
+          reconnectDelay = 500;
+        });
+
+        ws.addEventListener("message", (msgEvent) => {
+          let parsed;
+          try {
+            parsed = JSON.parse(msgEvent.data);
+          } catch (_err) {
+            return;
+          }
+          if (!parsed || typeof parsed !== "object") return;
+
+          if (parsed.type === "config_sync") {
+            applyConfig(parsed.payload);
+          } else if (parsed.type === "midi_event") {
+            handleMidiEvent(parsed.payload);
+          } else if (parsed.type === "syncroom_members" && parsed.payload) {
+            if (Array.isArray(parsed.payload.members)) {
+              syncroomHud.setMembers(parsed.payload.members);
+            }
+          }
+        });
+
+        ws.addEventListener("close", () => {
+          wsConnected = false;
+          scheduleReconnect();
+        });
+
+        ws.addEventListener("error", () => {
+          wsConnected = false;
+          try {
+            ws.close();
+          } catch (_err) {
+            // ignore
+          }
+        });
+      }
+
+      function scheduleReconnect() {
+        setTimeout(connectWs, reconnectDelay);
+        reconnectDelay = Math.min(3000, Math.round(reconnectDelay * 1.4));
+      }
+
+      // Diagnostic handle for automated verification
+      window.__ELLYNIGHT__ = {
+        syncQueue,
+        chordEngine,
+        renderer,
+        getState() {
+          return {
+            wsConnected,
+            delayMs: syncQueue.getDelay(),
+            keyboardOpacity: renderer.appearance.keyboardOpacity,
+            chordEnabled: chordEngine.enabled,
+            currentChord: chordEngine.currentChord,
+            chordHistory: chordEngine.history.slice(),
+            chordStats: { ...chordEngine.stats },
+            heldCount: renderer.heldNotes.size,
+            sustainedCount: renderer.sustainedNotes.size,
+            barCount: renderer.bars.length,
+            sparkCount: renderer.sparks.length,
+            pedalDown: delayedPedalDown,
+            keyCount: renderer.geo.whiteKeys.length + renderer.geo.blackKeys.length,
+            layoutMode: renderer.geo.mode,
+            fitViewport: renderer.fitViewport,
+            cardRect: {
+              x: renderer.geo.cardX,
+              y: renderer.geo.cardY,
+              w: renderer.geo.cardW,
+              h: renderer.geo.cardH,
+            },
+            hudPlacement: chordHudEl.dataset.placement || "",
+            hudRect: chordHudEl.dataset.rect || "",
+            dpr: renderer.dpr,
+            viewport: getViewportSize(),
+            syncroom: syncroomHud.getState(),
+          };
+        },
+      };
+
+      // Initial config fetch via URL override before WS opens
+      if (chordOverrideParam === "0") {
+        chordEngine.setConfig({ enabled: false });
+        updateChordHudVisibility(false);
+      }
+
+      connectWs();
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
