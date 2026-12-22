@@ -34,7 +34,23 @@
 
 ---
 
+<<<<<<< HEAD
 ## 프로젝트 구조
+=======
+## 전제 조건 및 MIDI 단일 경로
+
+이 프로젝트는 **Cakewalk 상시 실행 환경**과 **88건반 고정**을 전제로 합니다.
+
+```text
+Yamaha P-115 → Cakewalk (MIDI Output) → loopMIDI (Ellynight_MIDI_Out) → Python (FastAPI + WebSocket)
+```
+
+- MIDI 장치가 연결되지 않아도 `/control`의 **가상 데모 시작** 버튼으로 모든 기능을 즉시 테스트할 수 있습니다.
+
+---
+
+## 디렉터리 구조
+>>>>>>> 5d760e46465a3136053a640a3ae306c7ab6e7107
 
 ```text
 obsplugins/
