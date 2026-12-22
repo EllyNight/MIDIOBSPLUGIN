@@ -39,7 +39,6 @@ Yamaha P-115 (**88건반 전용**, `A0~C8`) 실시간 연주 시각화와 **SYNC
 Yamaha P-115 → Cakewalk (MIDI Output) → loopMIDI (Ellynight_MIDI_Out) → Python (FastAPI + WebSocket)
 ```
 
-- **32건반 모드** 및 **`MIDI-OX` / Cakewalk 미실행 직결 폴백**은 포함하지 않습니다.
 - MIDI 장치가 연결되지 않아도 `/control`의 **가상 데모 시작** 버튼으로 모든 기능을 즉시 테스트할 수 있습니다.
 
 ---
