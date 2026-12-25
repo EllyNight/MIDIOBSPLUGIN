@@ -50,6 +50,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "effectWidthRatio": 0.55,
         "showWaterfall": True,
         "showSparks": True,
+        "showSustainEffect": False,
     },
     "chordHud": {
         "enabled": True,
@@ -225,6 +226,7 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     app["effectWidthRatio"] = _clamp_float(app.get("effectWidthRatio"), 0.20, 1.0, 0.55)
     app["showWaterfall"] = bool(app.get("showWaterfall", True))
     app["showSparks"] = bool(app.get("showSparks", True))
+    app["showSustainEffect"] = bool(app.get("showSustainEffect", False))
 
     # chordHud
     chord = cfg["chordHud"]

@@ -112,6 +112,7 @@
 
   const toggleWaterfall = document.getElementById("toggle-waterfall");
   const toggleSparks = document.getElementById("toggle-sparks");
+  const toggleSustainEffect = document.getElementById("toggle-sustain-effect");
 
   const toggleChord = document.getElementById("toggle-chord");
   const minNotes3Btn = document.getElementById("min-notes-3");
@@ -410,6 +411,7 @@
 
     toggleWaterfall.checked = Boolean(appearance.showWaterfall);
     toggleSparks.checked = Boolean(appearance.showSparks);
+    toggleSustainEffect.checked = Boolean(appearance.showSustainEffect);
 
     // Chord HUD
     toggleChord.checked = Boolean(chordHud.enabled);
@@ -542,6 +544,9 @@
   });
   toggleSparks.addEventListener("change", () => {
     queuePatch({ appearance: { showSparks: toggleSparks.checked } }, true);
+  });
+  toggleSustainEffect.addEventListener("change", () => {
+    queuePatch({ appearance: { showSustainEffect: toggleSustainEffect.checked } }, true);
   });
 
   toggleChord.addEventListener("change", () => {

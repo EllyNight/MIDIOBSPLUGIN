@@ -396,6 +396,7 @@
           effectWidthRatio: 0.55,
           showWaterfall: true,
           showSparks: true,
+          showSustainEffect: false,
         },
         chordHud: { enabled: true, minNotes: 3, debounceMs: 40, positionMode: "auto", customX: 0.04, customY: 0.5 },
       };
@@ -745,6 +746,8 @@
             chordStats: { ...chordEngine.stats },
             heldCount: renderer.pressedNotes.size,
             pressedCount: renderer.pressedNotes.size,
+            sustainedCount: renderer.sustainedNotes.size,
+            showSustainEffect: Boolean(renderer.appearance.showSustainEffect),
             barCount: renderer.bars.length,
             sparkCount: renderer.sparks.length,
             pedalDown: delayedPedalDown,

@@ -5,12 +5,12 @@
     "splitMidi": 52
   },
   "layout": {
-    "mode": "full",
+    "mode": "compact",
     "compact": {
       "x": 0.0,
-      "y": 0.04,
+      "y": 0.0,
       "width": 1.0,
-      "height": 0.92,
+      "height": 1.0,
       "waterfallRatio": 0.85
     }
   },
@@ -26,7 +26,8 @@
     "rightHandColor": "#B388FF",
     "effectWidthRatio": 0.72,
     "showWaterfall": true,
-    "showSparks": true
+    "showSparks": true,
+    "showSustainEffect": false
   },
   "chordHud": {
     "enabled": false,

@@ -15,10 +15,14 @@
   - **OBS 직접 리사이즈(`?mode=compact&fit=1`)**: `ResizeObserver`와 `devicePixelRatio` 연동으로 OBS 안에서 소스 크기를 직접 늘리거나 줄여도 88건반 선명도 유지.
 - **오디오-MIDI 싱크 딜레이 보정 (`delayMs`)**
   - `note_on`, `note_off`, `cc64`(서스테인 페달), `chord_update` 전체를 단일 타임스탬프 지연 큐(`0~300ms`, `±5ms` 미세 조정)에 통과시켜 DAW·VST·오디오 루프백 지연을 일괄 보정.
+- **건반 눌림·노트 바 서스테인(`CC 64`) 분리 및 잔광 이펙트 ON/OFF**
+  - 워터폴 노트 바와 물리적 눌림(`pressedNotes`)은 항상 `Note Off` / `Note On (velocity = 0)` 시점에 즉시 해제됩니다(글리산도·아르페지오 잔상 방지).
+  - `/control`의 **서스테인 잔광 이펙트(`showSustainEffect`, 기본 `OFF`)** 스위치를 켜면 페달(`CC 64`)을 밟고 손을 뗀 건반에만 은은한 잔광이 유지되며, 끄면 물리 타건 건반만 점등됩니다.
 - **건반 베이스 독립 투명도 & 색상·이펙트 두께 커스터마이징**
   - **레이어 분리 투명도(`keyboardOpacity`)**: 건반 베이스·테두리·카드 배경(Layer 1)에만 적용. 워터폴 노트 바(Layer 2)와 발광 건반·별빛 스파크(Layer 3)는 투명도와 무관하게 선명하게 유지.
   - **워터폴 상단 페이드**: 올라오는 노트 바가 상단 35% 구간에서 알파 `0`으로 자연스럽게 사라짐.
   - **색상 커스터마이징**: 테마 프리셋(`심야 글래스`, `실버 화이트`, `퓨어 다크`), 건반/테두리 컬러 피커, 이펙트 색상 모드(`split` 왼손/오른손 분할 · `single` 단일), HSL 자동 톤 파생.
+  - **실버-화이트 × 로열 블루 디테일**: 외곽 프레임(`#2A314A`), 상단 포인트 라인(`rgba(59, 130, 246, 0.45)`), 흰건반 구분선(`#C8D0E4`), 검은건반 테두리(`#3A4366`), 로열 블루(`#3B82F6`) 활성 시 흰건반 `#DCE6FF → #6EA0FF` / 검은건반 `#EEF5FF → #3B82F6` 그라데이션, 절제된 외곽 글로우(`10~14px`), `#DCE6FF` 테두리 워터폴 바, `#EEF5FF`/`#3B82F6` 히트 스파크.
   - **이펙트 두께(`effectWidthRatio`, `0.20~1.00`, 기본 `0.55`)**: 워터폴 노트 바와 건반 눌림 네온 코어 하이라이트의 폭을 건반 정중앙 기준으로 동시 조절(`1.00` 설정 시 건반 전체 폭).
 - **실시간 코드 HUD (Short-Circuit ON/OFF)**
   - 12비트 피치 클래스 비트마스크 판별(트라이어드, 6/add9, 7th, 9/11/13, 슬래시 코드), 최근 코드 진행 히스토리(최대 4개), `PEDAL` 활성 램프.
@@ -26,7 +30,8 @@
   - 깜빡임 방지 필터(`minNotes`: 2음/3음, `debounceMs`: `0~150ms`), 컴팩트 카드 경계 자동 스냅·클램핑(`auto`) 및 독립 좌표 배치(`custom`).
 - **SYNCROOM 세션 멤버 HUD (최대 8명)**
   - Windows `PrintWindow` API(`PW_RENDERFULLCONTENT`) 백그라운드 창 캡처 + 1회 ROI 캘리브레이션(최대 8행 가이드) + `rapidocr-onnxruntime` 세션명 추출 + 4× 슈퍼샘플링 원형 투명 마스킹(`128×128 PNG`).
-  - **수동/반자동 8슬롯 백업(`Slot 1 ~ Slot 8`)**: 슬롯 클릭 후 `Win+Shift+S` → `Ctrl+V` 붙여넣기(또는 파일 업로드) 시 즉시 원형 투명 크롭, 세션명 드롭다운/직접 입력, 고정 합주 멤버 프리셋 저장·불러오기·삭제.
+  - **스캔 인원수 선택(`scanCount`, `1~8명`, 기본 `4명`)**: 드롭다운으로 자동 스캔·OCR·ROI 가이드 박스 행 수를 지정하며, 인원수를 줄여 재스캔하면 초과 잔상 슬롯이 자동으로 비워집니다.
+  - **수동/반자동 8슬롯 백업(`Slot 1 ~ Slot 8`)**: `scanCount`와 무관하게 최대 8개 수동 슬롯을 유지합니다. 슬롯 클릭 후 `Win+Shift+S` → `Ctrl+V` 붙여넣기(또는 파일 업로드) 시 즉시 원형 투명 크롭, 세션명 드롭다운/직접 입력, 고정 합주 멤버 프리셋 저장·불러오기·삭제.
   - 가로/세로 방향 전환(세로 5~8명 표시 시 자동 2열 그리드), 위치(`x`, `y`)·배율(`scale`), 본인 제외(`hideSelf`), `?syncroom=0|1` 오버라이드.
 - **원클릭 실행 & 가상 데모 연주**
   - `start_overlay.bat` 더블 클릭만으로 서버 실행(UTF-8 한글 안내, `8765` 포트 중복 실행 방지, 비정상 종료 시 `pause`).
@@ -155,9 +160,9 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
 | :--- | :--- | :--- |
 | `midi` | `portName`, `delayMs`, `splitMidi` | 수신 MIDI 포트명, 싱크 딜레이(`0~300`), 왼손/오른손 분할음(`21~108`) |
 | `layout` | `mode`, `compact.{x, y, width, height, waterfallRatio}` | `full`/`compact` 모드 및 정규화 카드 좌표·크기·워터폴 비율 |
-| `appearance` | `preset`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `showWaterfall`, `showSparks` | 테마, 건반 베이스 독립 투명도(`0.0~1.0`), 건반/이펙트 색상, 이펙트 두께(`0.20~1.00`), 워터폴·스파크 토글 |
+| `appearance` | `preset`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `showWaterfall`, `showSparks`, `showSustainEffect` | 테마, 건반 베이스 독립 투명도(`0.0~1.0`), 건반/이펙트 색상, 이펙트 두께(`0.20~1.00`), 워터폴·스파크·서스테인 잔광 토글 |
 | `chordHud` | `enabled`, `minNotes`, `debounceMs`, `positionMode`, `customX`, `customY` | Short-Circuit ON/OFF, 최소 인식 음수(`2`/`3`), 디바운스(`0~150`), 자동/독립 위치 |
-| `syncroomHud` | `enabled`, `orientation`, `hideSelf`, `x`, `y`, `scale`, `autoWatchSec`, `calibration.{windowTitleKeyword, roiX, roiY, rowWidth, rowHeight, avatarRadius}`, `members[]` | 멤버 HUD 표시·배치·자동 감시 주기, ROI 보정값, 멤버 목록(최대 8명) |
+| `syncroomHud` | `enabled`, `orientation`, `hideSelf`, `x`, `y`, `scale`, `autoWatchSec`, `scanCount`, `calibration.{windowTitleKeyword, roiX, roiY, rowWidth, rowHeight, avatarRadius}`, `members[]` | 멤버 HUD 표시·배치·자동 감시 주기, 자동 스캔 인원수(`1~8`), ROI 보정값, 멤버 목록(최대 8명) |
 
 ---
 
@@ -183,8 +188,8 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
   - `GET /api/config`, `PATCH /api/config`, `PUT /api/config`, `POST /api/config/reset` — 설정 조회·수정·초기화
   - `GET /api/midi/ports`, `POST /api/midi/port` — MIDI 입력 포트 조회·선택
   - `POST /api/demo/start`, `POST /api/demo/stop`, `POST /api/demo/toggle`, `POST /api/midi/panic` — 가상 데모 제어 및 All Notes Off
-  - `GET /api/syncroom/capture`, `POST /api/syncroom/scan`, `GET /api/syncroom/sessions` — SYNCROOM 창 캡처·스캔·표준 세션 목록
+  - `GET /api/syncroom/capture`, `POST /api/syncroom/scan`(선택적 `calibration`, `scanCount` 지원), `GET /api/syncroom/sessions` — SYNCROOM 창 캡처·스캔·표준 세션 목록
   - `GET /api/syncroom/presets`, `POST /api/syncroom/presets`, `DELETE /api/syncroom/presets/{name}`, `POST /api/syncroom/presets/{name}/apply` — 멤버 프리셋 관리
 - **WebSocket (`/ws`)**
   - Server → Client: `midi_event`, `config_sync`, `midi_status`, `syncroom_members`, `syncroom_status`, `pong`
-  - Client → Server: `update_config`, `demo_start`, `demo_stop`, `demo_toggle`, `refresh_ports`, `midi_panic`, `trigger_syncroom_scan`, `ping`
+  - Client → Server: `update_config`, `demo_start`, `demo_stop`, `demo_toggle`, `refresh_ports`, `midi_panic`, `trigger_syncroom_scan`(선택적 `calibration`, `scanCount` 페이로드 지원), `ping`

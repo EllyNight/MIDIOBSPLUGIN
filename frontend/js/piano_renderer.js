@@ -148,12 +148,14 @@
         effectWidthRatio: 0.55,
         showWaterfall: true,
         showSparks: true,
+        showSustainEffect: false,
       };
       this.splitMidi = 60;
 
       this._paletteCache = new Map();
-      // Physically pressed keys only — completely decoupled from sustain pedal (CC 64)
+      // Physically pressed keys only; sustainedNotes is used ONLY when appearance.showSustainEffect === true
       this.pressedNotes = new Map(); // midi -> { velocity, pressedAt, colorHex }
+      this.sustainedNotes = new Map(); // midi -> { velocity, colorHex }
       this.heldNotes = this.pressedNotes; // backwards-compatible alias
       this.pedalDown = false;
       this.pedalGlow = 0;
@@ -209,6 +211,10 @@
         this.appearance.keyboardOpacity = Number.isFinite(op) ? clamp(op, 0, 1) : 0.85;
         const wr = Number(this.appearance.effectWidthRatio);
         this.appearance.effectWidthRatio = Number.isFinite(wr) ? clamp(wr, 0.20, 1.0) : 0.55;
+        this.appearance.showSustainEffect = Boolean(this.appearance.showSustainEffect);
+        if (!this.appearance.showSustainEffect) {
+          this.sustainedNotes.clear();
+        }
       }
       if (config.midi && config.midi.splitMidi !== undefined) {
         this.splitMidi = clamp(Math.round(Number(config.midi.splitMidi)), MIDI_MIN, MIDI_MAX);
@@ -398,7 +404,14 @@
     }
 
     _releaseNote(midi, now = performance.now()) {
+      const prev = this.pressedNotes.get(midi);
       this.pressedNotes.delete(midi);
+      if (this.appearance.showSustainEffect && this.pedalDown && prev) {
+        this.sustainedNotes.set(midi, { velocity: prev.velocity, colorHex: prev.colorHex });
+      } else {
+        this.sustainedNotes.delete(midi);
+      }
+      // Waterfall note bar ALWAYS closes immediately on Note Off regardless of CC 64 or showSustainEffect
       const bar = this.activeBars.get(midi);
       if (bar && bar.endAt === null) {
         bar.endAt = now;
@@ -432,6 +445,7 @@
         }
 
         this.pressedNotes.set(midi, { velocity, pressedAt: now, colorHex });
+        this.sustainedNotes.delete(midi);
 
         const bar = { midi, startAt: now, endAt: null, velocity, colorHex };
         this.bars.push(bar);
@@ -445,13 +459,17 @@
         // Always release key highlight and end waterfall bar immediately regardless of CC 64 pedal state
         this._releaseNote(midi, now);
       } else if (type === "cc64") {
-        // CC 64 only drives the subtle bottom pedal ambient strip; never keeps keys/bars active
+        // CC 64 drives the bottom pedal strip, and clears/tracks sustainedNotes only when showSustainEffect is ON
         this.pedalDown = Boolean(evt.pressed !== undefined ? evt.pressed : evt.value >= 64);
+        if (!this.pedalDown) {
+          this.sustainedNotes.clear();
+        }
       }
     }
 
     panic() {
       this.pressedNotes.clear();
+      this.sustainedNotes.clear();
       this.pedalDown = false;
       this.activeBars.clear();
       this.bars.length = 0;
@@ -787,14 +805,16 @@
         ctx.fillRect(kbX, kbY - 1.5, kbW, 1.5);
       }
 
-      // Active white keys — strictly physically pressed keys only (CC 64 independent)
+      // Active white keys — physically pressed keys always shown; sustain glow shown only if showSustainEffect is ON
       const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
       const keyGap = whiteKeys[0] && whiteKeys[0].w > 10 ? 1.0 : 0.6;
       for (let i = 0; i < whiteKeys.length; i++) {
         const k = whiteKeys[i];
-        const data = this.pressedNotes.get(k.midi);
-        if (!data) continue;
+        const held = this.pressedNotes.get(k.midi);
+        const sust = (!held && this.appearance.showSustainEffect) ? this.sustainedNotes.get(k.midi) : null;
+        if (!held && !sust) continue;
 
+        const data = held || sust;
         const pal = this.derivePalette(data.colorHex);
         const isRoyalBlue = (data.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
         const fullW = Math.max(1, k.w - keyGap);
@@ -805,44 +825,55 @@
 
         ctx.save();
         ctx.shadowColor = isRoyalBlue ? "rgba(59, 130, 246, 0.72)" : `rgba(${pal.rgb}, 0.72)`;
-        ctx.shadowBlur = 10 + velFactor * 4; // 10~14px controlled glow
+        ctx.shadowBlur = held ? 10 + velFactor * 4 : 8;
 
         const grad = ctx.createLinearGradient(0, k.y + 1, 0, k.y + k.h - 1);
         if (isRoyalBlue) {
-          grad.addColorStop(0, "#DCE6FF");
-          grad.addColorStop(1, "#6EA0FF");
-        } else {
+          if (held) {
+            grad.addColorStop(0, "#DCE6FF");
+            grad.addColorStop(1, "#6EA0FF");
+          } else {
+            grad.addColorStop(0, "rgba(220, 230, 255, 0.72)");
+            grad.addColorStop(1, "rgba(110, 160, 255, 0.38)");
+          }
+        } else if (held) {
           grad.addColorStop(0, pal.core);
           grad.addColorStop(0.28, pal.glow);
           grad.addColorStop(1, pal.base);
+        } else {
+          grad.addColorStop(0, `rgba(${pal.rgb}, 0.72)`);
+          grad.addColorStop(1, `rgba(${pal.rgb}, 0.38)`);
         }
         drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
         ctx.fillStyle = grad;
         ctx.fill();
 
-        if (widthRatio < 0.95) {
-          // Subtle center core filament for slim neon look
-          ctx.shadowBlur = 0;
-          const innerW = Math.max(1, w * 0.30);
-          ctx.fillStyle = isRoyalBlue
-            ? `rgba(238, 245, 255, ${(0.20 + velFactor * 0.18).toFixed(2)})`
-            : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
-          drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
-          ctx.fill();
+        if (held) {
+          if (widthRatio < 0.95) {
+            ctx.shadowBlur = 0;
+            const innerW = Math.max(1, w * 0.30);
+            ctx.fillStyle = isRoyalBlue
+              ? `rgba(238, 245, 255, ${(0.20 + velFactor * 0.18).toFixed(2)})`
+              : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
+            drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
+            ctx.fill();
+          }
+          ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
+          ctx.strokeStyle = isRoyalBlue ? "#DCE6FF" : pal.core;
+          drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
+          ctx.stroke();
         }
-        ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
-        ctx.strokeStyle = isRoyalBlue ? "#DCE6FF" : pal.core;
-        drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
-        ctx.stroke();
         ctx.restore();
       }
 
-      // Active black keys drawn on top — strictly physically pressed keys only (CC 64 independent)
+      // Active black keys drawn on top — sustain glow shown only if showSustainEffect is ON
       for (let i = 0; i < blackKeys.length; i++) {
         const k = blackKeys[i];
-        const data = this.pressedNotes.get(k.midi);
-        if (!data) continue;
+        const held = this.pressedNotes.get(k.midi);
+        const sust = (!held && this.appearance.showSustainEffect) ? this.sustainedNotes.get(k.midi) : null;
+        if (!held && !sust) continue;
 
+        const data = held || sust;
         const pal = this.derivePalette(data.colorHex);
         const isRoyalBlue = (data.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
         const w = Math.max(2, k.w * widthRatio);
@@ -852,35 +883,44 @@
 
         ctx.save();
         ctx.shadowColor = isRoyalBlue ? "rgba(59, 130, 246, 0.72)" : `rgba(${pal.rgb}, 0.72)`;
-        ctx.shadowBlur = 10 + velFactor * 4; // 10~14px controlled glow
+        ctx.shadowBlur = held ? 10 + velFactor * 4 : 8;
 
         const grad = ctx.createLinearGradient(0, k.y, 0, k.y + k.h);
         if (isRoyalBlue) {
-          grad.addColorStop(0, "#EEF5FF");
-          grad.addColorStop(1, "#3B82F6");
-        } else {
+          if (held) {
+            grad.addColorStop(0, "#EEF5FF");
+            grad.addColorStop(1, "#3B82F6");
+          } else {
+            grad.addColorStop(0, "rgba(238, 245, 255, 0.72)");
+            grad.addColorStop(1, "rgba(59, 130, 246, 0.42)");
+          }
+        } else if (held) {
           grad.addColorStop(0, pal.base);
           grad.addColorStop(0.58, pal.glow);
           grad.addColorStop(1, pal.core);
+        } else {
+          grad.addColorStop(0, `rgba(${pal.rgb}, 0.46)`);
+          grad.addColorStop(1, `rgba(${pal.rgb}, 0.76)`);
         }
         drawRoundedRect(ctx, x, k.y, w, k.h, radius);
         ctx.fillStyle = grad;
         ctx.fill();
 
-        if (widthRatio < 0.95) {
-          ctx.shadowBlur = 0;
-          const innerW = Math.max(1, w * 0.30);
-          ctx.fillStyle = isRoyalBlue
-            ? `rgba(238, 245, 255, ${(0.22 + velFactor * 0.18).toFixed(2)})`
-            : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
-          drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
-          ctx.fill();
+        if (held) {
+          if (widthRatio < 0.95) {
+            ctx.shadowBlur = 0;
+            const innerW = Math.max(1, w * 0.30);
+            ctx.fillStyle = isRoyalBlue
+              ? `rgba(238, 245, 255, ${(0.22 + velFactor * 0.18).toFixed(2)})`
+              : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
+            drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
+            ctx.fill();
+          }
+          ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
+          ctx.strokeStyle = isRoyalBlue ? "#EEF5FF" : pal.core;
+          drawRoundedRect(ctx, x, k.y, w, k.h, radius);
+          ctx.stroke();
         }
-
-        ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
-        ctx.strokeStyle = isRoyalBlue ? "#EEF5FF" : pal.core;
-        drawRoundedRect(ctx, x, k.y, w, k.h, radius);
-        ctx.stroke();
         ctx.restore();
       }
 
