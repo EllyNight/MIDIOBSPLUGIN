@@ -177,6 +177,7 @@
   let patchTimer = null;
   let pendingPatch = {};
   let activeDrag = null;
+  let knownAssetVersion = null;
 
   function clamp(v, lo, hi) {
     return v < lo ? lo : v > hi ? hi : v;
@@ -1427,7 +1428,14 @@
       } catch (_err) {
         return;
       }
-      if (msg.type === "config_sync") {
+      if (msg.type === "server_hello" && msg.payload && msg.payload.assetVersion) {
+        const ver = String(msg.payload.assetVersion);
+        if (knownAssetVersion !== null && ver !== knownAssetVersion) {
+          location.reload();
+          return;
+        }
+        knownAssetVersion = ver;
+      } else if (msg.type === "config_sync") {
         config = msg.payload;
         renderConfig();
       } else if (msg.type === "midi_status") {

@@ -673,6 +673,7 @@
       let ws = null;
       let reconnectDelay = 500;
       let wsConnected = false;
+      let knownAssetVersion = null;
 
       function connectWs() {
         const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -698,7 +699,14 @@
           }
           if (!parsed || typeof parsed !== "object") return;
 
-          if (parsed.type === "config_sync") {
+          if (parsed.type === "server_hello" && parsed.payload && parsed.payload.assetVersion) {
+            const ver = String(parsed.payload.assetVersion);
+            if (knownAssetVersion !== null && ver !== knownAssetVersion) {
+              location.reload();
+              return;
+            }
+            knownAssetVersion = ver;
+          } else if (parsed.type === "config_sync") {
             applyConfig(parsed.payload);
           } else if (parsed.type === "midi_event") {
             handleMidiEvent(parsed.payload);

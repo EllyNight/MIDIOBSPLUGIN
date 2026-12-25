@@ -5,13 +5,14 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.config_store import APPEARANCE_PRESETS, MAX_SYNCROOM_MEMBERS, ConfigStore
@@ -227,13 +228,47 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="MIDI-Overlay", version="0.5.0", lifespan=lifespan)
 
-JS_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/js", StaticFiles(directory=str(JS_DIR)), name="js")
-
 NO_CACHE_HEADERS = {
     "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
     "Pragma": "no-cache",
+    "Expires": "0",
 }
+
+_SCRIPT_SRC_RE = re.compile(r'(<script\s+[^>]*src=")(/js/[^"?]+\.js)(")')
+
+
+class NoCacheStaticFiles(StaticFiles):
+    """StaticFiles subclass that disables browser/CEF disk caching for local assets."""
+
+    async def get_response(self, path: str, scope: Any) -> Any:
+        resp = await super().get_response(path, scope)
+        for key, value in NO_CACHE_HEADERS.items():
+            resp.headers[key] = value
+        return resp
+
+
+def _compute_asset_version() -> str:
+    latest_ns = 0
+    for pattern in ("*.html", "js/*.js"):
+        for fp in FRONTEND_DIR.glob(pattern):
+            try:
+                mtime_ns = fp.stat().st_mtime_ns
+                if mtime_ns > latest_ns:
+                    latest_ns = mtime_ns
+            except OSError:
+                pass
+    return str(latest_ns // 1_000_000)
+
+
+def _render_versioned_html(filename: str) -> HTMLResponse:
+    ver = _compute_asset_version()
+    html = (FRONTEND_DIR / filename).read_text(encoding="utf-8")
+    html = _SCRIPT_SRC_RE.sub(rf"\1\2?v={ver}\3", html)
+    return HTMLResponse(content=html, headers=NO_CACHE_HEADERS)
+
+
+JS_DIR.mkdir(parents=True, exist_ok=True)
+app.mount("/js", NoCacheStaticFiles(directory=str(JS_DIR)), name="js")
 
 
 def _require_listener() -> MidiListener:
@@ -248,13 +283,13 @@ async def root() -> RedirectResponse:
 
 
 @app.get("/overlay")
-async def serve_overlay() -> FileResponse:
-    return FileResponse(str(FRONTEND_DIR / "overlay.html"), headers=NO_CACHE_HEADERS)
+async def serve_overlay() -> HTMLResponse:
+    return _render_versioned_html("overlay.html")
 
 
 @app.get("/control")
-async def serve_control() -> FileResponse:
-    return FileResponse(str(FRONTEND_DIR / "control.html"), headers=NO_CACHE_HEADERS)
+async def serve_control() -> HTMLResponse:
+    return _render_versioned_html("control.html")
 
 
 @app.get("/api/health")
@@ -403,6 +438,7 @@ async def websocket_endpoint(ws: WebSocket) -> None:
     await manager.connect(ws)
     try:
         cfg_now = config_store.get()
+        await manager.send_personal(ws, "server_hello", {"assetVersion": _compute_asset_version()})
         await manager.send_personal(ws, "config_sync", cfg_now)
         await manager.send_personal(ws, "syncroom_members", _syncroom_members_payload(cfg_now))
         if midi_listener is not None:
