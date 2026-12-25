@@ -25,6 +25,7 @@
     "leftHandColor": "#2F6BFF",
     "rightHandColor": "#B388FF",
     "effectWidthRatio": 0.72,
+    "effectSpeed": 1.0,
     "showWaterfall": true,
     "showSparks": true,
     "showSustainEffect": false

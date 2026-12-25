@@ -109,6 +109,8 @@
   const singleHex = document.getElementById("single-hex");
   const effectWidthSlider = document.getElementById("effect-width-slider");
   const effectWidthValue = document.getElementById("effect-width-value");
+  const effectSpeedSlider = document.getElementById("effect-speed-slider");
+  const effectSpeedValue = document.getElementById("effect-speed-value");
 
   const toggleWaterfall = document.getElementById("toggle-waterfall");
   const toggleSparks = document.getElementById("toggle-sparks");
@@ -410,6 +412,10 @@
     effectWidthSlider.value = String(widthPct);
     effectWidthValue.textContent = `${widthPct}%`;
 
+    const speedVal = clamp(Number(appearance.effectSpeed ?? 1.0), 0.25, 3.0);
+    effectSpeedSlider.value = String(Math.round(speedVal * 100));
+    effectSpeedValue.textContent = `${speedVal.toFixed(2)}×`;
+
     toggleWaterfall.checked = Boolean(appearance.showWaterfall);
     toggleSparks.checked = Boolean(appearance.showSparks);
     toggleSustainEffect.checked = Boolean(appearance.showSustainEffect);
@@ -538,6 +544,20 @@
     const ratio = round4(clamp(pct / 100, 0.20, 1.0));
     effectWidthValue.textContent = `${pct}%`;
     queuePatch({ appearance: { effectWidthRatio: ratio } }, true);
+  });
+
+  effectSpeedSlider.addEventListener("input", () => {
+    const speed = round4(clamp(Number(effectSpeedSlider.value) / 100, 0.25, 3.0));
+    effectSpeedValue.textContent = `${speed.toFixed(2)}×`;
+    if (config && config.appearance) {
+      config.appearance.effectSpeed = speed;
+    }
+    queuePatch({ appearance: { effectSpeed: speed } });
+  });
+  effectSpeedSlider.addEventListener("change", () => {
+    const speed = round4(clamp(Number(effectSpeedSlider.value) / 100, 0.25, 3.0));
+    effectSpeedValue.textContent = `${speed.toFixed(2)}×`;
+    queuePatch({ appearance: { effectSpeed: speed } }, true);
   });
 
   toggleWaterfall.addEventListener("change", () => {

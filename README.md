@@ -24,6 +24,7 @@
   - **색상 커스터마이징**: 테마 프리셋(`심야 글래스`, `실버 화이트`, `퓨어 다크`), 건반/테두리 컬러 피커, 이펙트 색상 모드(`split` 왼손/오른손 분할 · `single` 단일), HSL 자동 톤 파생.
   - **실버-화이트 × 로열 블루 디테일**: 외곽 프레임(`#2A314A`), 상단 포인트 라인(`rgba(59, 130, 246, 0.45)`), 흰건반 구분선(`#C8D0E4`), 검은건반 테두리(`#3A4366`), 로열 블루(`#3B82F6`) 활성 시 흰건반 `#DCE6FF → #6EA0FF` / 검은건반 `#EEF5FF → #3B82F6` 그라데이션, 절제된 외곽 글로우(`10~14px`), `#DCE6FF` 테두리 워터폴 바, `#EEF5FF`/`#3B82F6` 히트 스파크.
   - **이펙트 두께(`effectWidthRatio`, `0.20~1.00`, 기본 `0.55`)**: 워터폴 노트 바와 건반 눌림 네온 코어 하이라이트의 폭을 건반 정중앙 기준으로 동시 조절(`1.00` 설정 시 건반 전체 폭).
+  - **이펙트 상승 속도(`effectSpeed`, `0.25~3.00`, 기본 `1.00`)**: 워터폴 노트 바와 별빛 스파크가 위로 올라가는 속도를 배율로 실시간 조절.
 - **실시간 코드 HUD (Short-Circuit ON/OFF)**
   - 12비트 피치 클래스 비트마스크 판별(트라이어드, 6/add9, 7th, 9/11/13, 슬래시 코드), 최근 코드 진행 히스토리(최대 4개), `PEDAL` 활성 램프.
   - **Short-Circuit**: `chordHud.enabled === false`일 때 UI 숨김뿐 아니라 코드 판별 연산과 히스토리 갱신 자체를 건너뜀.
@@ -160,7 +161,7 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
 | :--- | :--- | :--- |
 | `midi` | `portName`, `delayMs`, `splitMidi` | 수신 MIDI 포트명, 싱크 딜레이(`0~300`), 왼손/오른손 분할음(`21~108`) |
 | `layout` | `mode`, `compact.{x, y, width, height, waterfallRatio}` | `full`/`compact` 모드 및 정규화 카드 좌표·크기·워터폴 비율 |
-| `appearance` | `preset`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `showWaterfall`, `showSparks`, `showSustainEffect` | 테마, 건반 베이스 독립 투명도(`0.0~1.0`), 건반/이펙트 색상, 이펙트 두께(`0.20~1.00`), 워터폴·스파크·서스테인 잔광 토글 |
+| `appearance` | `preset`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `effectSpeed`, `showWaterfall`, `showSparks`, `showSustainEffect` | 테마, 건반 베이스 독립 투명도(`0.0~1.0`), 건반/이펙트 색상, 이펙트 두께(`0.20~1.00`), 상승 속도(`0.25~3.00`), 워터폴·스파크·서스테인 잔광 토글 |
 | `chordHud` | `enabled`, `minNotes`, `debounceMs`, `positionMode`, `customX`, `customY` | Short-Circuit ON/OFF, 최소 인식 음수(`2`/`3`), 디바운스(`0~150`), 자동/독립 위치 |
 | `syncroomHud` | `enabled`, `orientation`, `hideSelf`, `x`, `y`, `scale`, `autoWatchSec`, `scanCount`, `calibration.{windowTitleKeyword, roiX, roiY, rowWidth, rowHeight, avatarRadius}`, `members[]` | 멤버 HUD 표시·배치·자동 감시 주기, 자동 스캔 인원수(`1~8`), ROI 보정값, 멤버 목록(최대 8명) |
 

@@ -48,6 +48,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "leftHandColor": "#2F6BFF",
         "rightHandColor": "#B388FF",
         "effectWidthRatio": 0.55,
+        "effectSpeed": 1.0,
         "showWaterfall": True,
         "showSparks": True,
         "showSustainEffect": False,
@@ -224,6 +225,7 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     app["leftHandColor"] = _clean_hex(app.get("leftHandColor"), "#2F6BFF")
     app["rightHandColor"] = _clean_hex(app.get("rightHandColor"), "#B388FF")
     app["effectWidthRatio"] = _clamp_float(app.get("effectWidthRatio"), 0.20, 1.0, 0.55)
+    app["effectSpeed"] = _clamp_float(app.get("effectSpeed"), 0.25, 3.0, 1.0)
     app["showWaterfall"] = bool(app.get("showWaterfall", True))
     app["showSparks"] = bool(app.get("showSparks", True))
     app["showSustainEffect"] = bool(app.get("showSustainEffect", False))

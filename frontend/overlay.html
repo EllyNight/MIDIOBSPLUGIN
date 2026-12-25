@@ -394,6 +394,7 @@
           leftHandColor: "#2F6BFF",
           rightHandColor: "#B388FF",
           effectWidthRatio: 0.55,
+          effectSpeed: 1.0,
           showWaterfall: true,
           showSparks: true,
           showSustainEffect: false,
@@ -548,6 +549,7 @@
 
         renderer.setConfig(cfg);
         canvas.dataset.effectWidthRatio = String(renderer.appearance.effectWidthRatio);
+        canvas.dataset.effectSpeed = String(renderer.appearance.effectSpeed);
 
         const serverChordEnabled = !(cfg.chordHud && cfg.chordHud.enabled === false);
         let effectiveChordEnabled = serverChordEnabled;
@@ -748,6 +750,7 @@
             delayMs: syncQueue.getDelay(),
             keyboardOpacity: renderer.appearance.keyboardOpacity,
             effectWidthRatio: renderer.appearance.effectWidthRatio,
+            effectSpeed: renderer.appearance.effectSpeed,
             chordEnabled: chordEngine.enabled,
             currentChord: chordEngine.currentChord,
             chordHistory: chordEngine.history.slice(),

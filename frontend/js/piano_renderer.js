@@ -146,6 +146,7 @@
         leftHandColor: "#2F6BFF",
         rightHandColor: "#B388FF",
         effectWidthRatio: 0.55,
+        effectSpeed: 1.0,
         showWaterfall: true,
         showSparks: true,
         showSustainEffect: false,
@@ -211,6 +212,8 @@
         this.appearance.keyboardOpacity = Number.isFinite(op) ? clamp(op, 0, 1) : 0.85;
         const wr = Number(this.appearance.effectWidthRatio);
         this.appearance.effectWidthRatio = Number.isFinite(wr) ? clamp(wr, 0.20, 1.0) : 0.55;
+        const sp = Number(this.appearance.effectSpeed);
+        this.appearance.effectSpeed = Number.isFinite(sp) ? clamp(sp, 0.25, 3.0) : 1.0;
         this.appearance.showSustainEffect = Boolean(this.appearance.showSustainEffect);
         if (!this.appearance.showSustainEffect) {
           this.sustainedNotes.clear();
@@ -274,8 +277,10 @@
         this._lastWfH = wfH;
       }
 
-      // Scale scroll speed smoothly to roll height so notes feel consistent across sizes
-      this.scrollSpeedPxPerSec = this.geo.rollH > 0 ? Math.max(75, this.geo.rollH * 0.82) : 140;
+      // Scale scroll speed smoothly to roll height and user-configured effectSpeed multiplier
+      const baseSpeed = this.geo.rollH > 0 ? Math.max(75, this.geo.rollH * 0.82) : 140;
+      const speedMult = clamp(Number(this.appearance.effectSpeed ?? 1.0), 0.25, 3.0);
+      this.scrollSpeedPxPerSec = baseSpeed * speedMult;
     }
 
     _build88Keys(kbX, kbY, kbW, kbH) {
@@ -484,8 +489,10 @@
         if (this.sparks.length >= MAX_SPARKS) {
           this.sparks.shift();
         }
+        const speedMult = clamp(Number(this.appearance.effectSpeed ?? 1.0), 0.25, 3.0);
+        const sparkSpeedScale = Math.pow(speedMult, 0.7);
         const spread = (Math.random() - 0.5) * key.w * 0.9;
-        const speed = 36 + Math.random() * 115 + (velocity / 127) * 40;
+        const speed = (36 + Math.random() * 115 + (velocity / 127) * 40) * sparkSpeedScale;
         this.sparks.push({
           x: key.cx + spread,
           y: this.geo.kbY + 1,
