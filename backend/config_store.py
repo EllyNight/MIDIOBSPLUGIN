@@ -92,7 +92,8 @@ APPEARANCE_PRESETS: dict[str, dict[str, Any]] = {
         "label": "실버 화이트",
         "whiteKeyColor": "#D8E1F8",
         "blackKeyColor": "#141A30",
-        "keyBorderColor": "#8FA4D6",
+        "keyBorderColor": "#C8D0E4",
+        "singleEffectColor": "#3B82F6",
         "keyboardOpacity": 0.90,
     },
     "pure_dark": {
