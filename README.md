@@ -59,7 +59,7 @@ obsplugins/
 │   └── js/
 │       ├── sync_queue.js            # delayMs 단일 타임스탬프 지연 큐
 │       ├── chord_engine.js          # 12비트 비트마스크 코드 판별 + Short-Circuit/디바운스
-│       ├── piano_renderer.js        # 88건반, 레이어 분리 투명도, 워터폴, 스파크, 이펙트 두께
+│       ├── piano_renderer.js        # 88건반, 레이어 분리 투명도, 워터폴, 스파크, 두께·속도·서스테인 잔광
 │       ├── syncroom_hud.js          # 최대 8명 원형 아바타 + 네온 세션 뱃지 렌더러
 │       └── control_app.js           # 컨트롤 UI, 16:9 드래그/리사이즈, ROI 보정, Ctrl+V 8슬롯
 └── data/
@@ -130,6 +130,7 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
    - **너비 / 높이**: `1920` × `1080` (`fit=1` 사용 시 원하는 크기로 직접 조정)
    - **사용자 지정 FPS 사용**: `60`
    - 필요 시 **장면이 활성화되지 않을 때 소스 끄기** 해제 권장(실시간 재연결 유지)
+   - 정적 JS/HTML 리소스는 `Cache-Control: no-store` 및 자동 `?v=` 버전 쿼리로 제공되며, 백엔드 서버 재시작 시 WebSocket `server_hello` 신호를 받아 `/overlay`와 `/control`이 자동으로 새로고침되므로 OBS 캐시를 수동으로 비우지 않아도 변경 사항이 반영됩니다.
 
 ### 2. 사용자 지정 브라우저 독 등록 (`/control`)
 1. OBS 상단 메뉴 **독(Docks) → 사용자 지정 브라우저 독**을 엽니다.
@@ -192,5 +193,5 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
   - `GET /api/syncroom/capture`, `POST /api/syncroom/scan`(선택적 `calibration`, `scanCount` 지원), `GET /api/syncroom/sessions` — SYNCROOM 창 캡처·스캔·표준 세션 목록
   - `GET /api/syncroom/presets`, `POST /api/syncroom/presets`, `DELETE /api/syncroom/presets/{name}`, `POST /api/syncroom/presets/{name}/apply` — 멤버 프리셋 관리
 - **WebSocket (`/ws`)**
-  - Server → Client: `midi_event`, `config_sync`, `midi_status`, `syncroom_members`, `syncroom_status`, `pong`
+  - Server → Client: `server_hello`, `midi_event`, `config_sync`, `midi_status`, `syncroom_members`, `syncroom_status`, `pong`
   - Client → Server: `update_config`, `demo_start`, `demo_stop`, `demo_toggle`, `refresh_ports`, `midi_panic`, `trigger_syncroom_scan`(선택적 `calibration`, `scanCount` 페이로드 지원), `ping`
