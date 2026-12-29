@@ -938,6 +938,25 @@
         <h2>이펙트 색상 &amp; 시각화 <span class="tag">HSL 자동 파생</span></h2>
 
         <div class="field">
+          <label>컬러 프리셋 (씬별 <code>?theme=</code> 지원)</label>
+          <div class="seg-group">
+            <button id="theme-pink-btn" data-color-theme="pink" type="button">현재 핑크 (pink)</button>
+            <button id="theme-ellynight-btn" data-color-theme="ellynight" type="button">엘나잇 실버-블루 (ellynight)</button>
+          </div>
+          <div class="url-bar">
+            <code>/overlay?theme=pink</code>
+            <button id="btn-copy-theme-pink" class="small" type="button">복사</button>
+            <a class="btn-link small" href="/overlay?theme=pink" target="_blank" rel="noopener">열기 ↗</a>
+          </div>
+          <div class="url-bar">
+            <code>/overlay?theme=ellynight</code>
+            <button id="btn-copy-theme-ellynight" class="small" type="button">복사</button>
+            <a class="btn-link small" href="/overlay?theme=ellynight" target="_blank" rel="noopener">열기 ↗</a>
+          </div>
+          <span class="hint">프리셋 전환 시 흰/검은 건반의 기본(비활성) 배경색은 그대로 유지됩니다.</span>
+        </div>
+
+        <div class="field">
           <label>이펙트 색상 모드</label>
           <div class="seg-group">
             <button id="mode-split" type="button">왼손 / 오른손 분할</button>

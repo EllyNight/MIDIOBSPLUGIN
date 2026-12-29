@@ -17,15 +17,27 @@
     8: -0.30, // G#
     10: -0.24, // A#
   };
-  const MAX_SPARKS = 240;
+  const MAX_SPARKS = 180;
+  const FELT_BAR_HEIGHT = 4;
 
-  // Silver-White × Royal Blue theme palette (keeps inactive key base fills from user config)
+  // Color presets (inactive white/black key base fills are ALWAYS preserved from user config)
   const ROYAL_BLUE_HEX = "#3B82F6";
-  const THEME_BORDERS = {
-    frame: "#2A314A",
-    topAccent: "rgba(59, 130, 246, 0.45)",
+  const PINK_FALLBACK_HEX = "#D85FCE";
+  const ELLYNIGHT_THEME = {
+    frameBorder: "#2A314A",
+    feltBar: "#1E2438",
+    topAccent: "rgba(59, 130, 246, 0.50)",
     whiteDivider: "#C8D0E4",
     blackBorder: "#3A4366",
+    whitePressTop: "#DCE6FF",
+    whitePressBottom: "#6EA0FF",
+    blackPressTop: "#EEF5FF",
+    blackPressBottom: "#3B82F6",
+    glowColor: "rgba(59, 130, 246, 0.72)",
+    sparkCore: "#EEF5FF",
+    barBody: "rgba(59, 130, 246, 0.85)",
+    barBorder: "#DCE6FF",
+    barShadow: "rgba(15, 23, 42, 0.45)",
   };
 
   function clamp(v, lo, hi) {
@@ -60,6 +72,32 @@
       h /= 6;
     }
     return { h: h * 360, s: s * 100, l: l * 100 };
+  }
+
+  function hslToRgb(h, s, l) {
+    const hh = (((h % 360) + 360) % 360) / 360;
+    const ss = clamp(s, 0, 100) / 100;
+    const ll = clamp(l, 0, 100) / 100;
+    if (ss === 0) {
+      const v = Math.round(ll * 255);
+      return { r: v, g: v, b: v };
+    }
+    const hue2rgb = (p, q, t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    const q = ll < 0.5 ? ll * (1 + ss) : ll + ss - ll * ss;
+    const p = 2 * ll - q;
+    return {
+      r: Math.round(hue2rgb(p, q, hh + 1 / 3) * 255),
+      g: Math.round(hue2rgb(p, q, hh) * 255),
+      b: Math.round(hue2rgb(p, q, hh - 1 / 3) * 255),
+    };
   }
 
   function hslStr(h, s, l, a = 1) {
@@ -109,6 +147,7 @@
         },
       };
       this.modeOverride = null; // "full" | "compact" | null
+      this.themeOverride = null; // "pink" | "ellynight" | null
       this.fitViewport = false;
       this._lastWfW = 0;
       this._lastWfH = 0;
@@ -147,6 +186,7 @@
         rightHandColor: "#B388FF",
         effectWidthRatio: 0.55,
         effectSpeed: 1.0,
+        colorTheme: "pink",
         showWaterfall: true,
         showSparks: true,
         showSustainEffect: false,
@@ -176,9 +216,14 @@
       if (this._paletteCache.has(key)) return this._paletteCache.get(key);
       const { r, g, b } = hexToRgb(key);
       const { h, s, l } = rgbToHsl(r, g, b);
+      // Compute a bright spark halo color (lightness >= 68%) so additive sparks never read as dark specks
+      const sparkL = clamp(l + 24, 68, 86);
+      const sparkS = clamp(s * 1.02, 55, 100);
+      const sparkRgb = hslToRgb(h, sparkS, sparkL);
       const palette = {
         hex: key,
         rgb: `${r}, ${g}, ${b}`,
+        sparkRgb: `${sparkRgb.r}, ${sparkRgb.g}, ${sparkRgb.b}`,
         base: key,
         deep: hslStr(h, clamp(s * 0.92, 35, 100), clamp(l * 0.52, 18, 48)),
         glow: hslStr(h, clamp(s * 1.08, 65, 100), clamp(l + 10, 56, 78)),
@@ -190,13 +235,43 @@
       return palette;
     }
 
+    setThemeOverride(theme) {
+      this.themeOverride = theme === "pink" || theme === "ellynight" ? theme : null;
+    }
+
+    getEffectiveColorTheme() {
+      if (this.themeOverride === "pink" || this.themeOverride === "ellynight") {
+        return this.themeOverride;
+      }
+      return this.appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
+    }
+
+    _getColorHexForPink(rawHex) {
+      const upper = (rawHex || "").toUpperCase();
+      if (this.themeOverride === "pink" && (!upper || upper === ROYAL_BLUE_HEX)) {
+        return PINK_FALLBACK_HEX;
+      }
+      return upper ? rawHex : PINK_FALLBACK_HEX;
+    }
+
+    _getPinkAccentRgb() {
+      const raw = this.appearance.effectColorMode === "single"
+        ? this.appearance.singleEffectColor
+        : (this.appearance.rightHandColor || this.appearance.leftHandColor);
+      const pal = this.derivePalette(this._getColorHexForPink(raw));
+      return pal.rgb;
+    }
+
     getEffectColorForMidi(midi) {
+      if (this.getEffectiveColorTheme() === "ellynight") {
+        return ROYAL_BLUE_HEX;
+      }
       if (this.appearance.effectColorMode === "single") {
-        return this.appearance.singleEffectColor || "#5B8CFF";
+        return this._getColorHexForPink(this.appearance.singleEffectColor || PINK_FALLBACK_HEX);
       }
       return midi < this.splitMidi
-        ? this.appearance.leftHandColor || "#2F6BFF"
-        : this.appearance.rightHandColor || "#B388FF";
+        ? this._getColorHexForPink(this.appearance.leftHandColor || "#2F6BFF")
+        : this._getColorHexForPink(this.appearance.rightHandColor || "#B388FF");
     }
 
     setLayoutOverride({ mode = null, fit = false } = {}) {
@@ -214,6 +289,9 @@
         this.appearance.effectWidthRatio = Number.isFinite(wr) ? clamp(wr, 0.20, 1.0) : 0.55;
         const sp = Number(this.appearance.effectSpeed);
         this.appearance.effectSpeed = Number.isFinite(sp) ? clamp(sp, 0.25, 3.0) : 1.0;
+        if (config.appearance.colorTheme !== undefined) {
+          this.appearance.colorTheme = config.appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
+        }
         this.appearance.showSustainEffect = Boolean(this.appearance.showSustainEffect);
         if (!this.appearance.showSustainEffect) {
           this.sustainedNotes.clear();
@@ -267,9 +345,10 @@
         this._computeFullBarGeometry();
       }
 
-      // Match offscreen waterfall canvas to roll area only when dimensions change
+      // Match offscreen waterfall canvas to roll area above the felt bar only when dimensions change
+      const effRollH = Math.max(0, this.geo.kbY - FELT_BAR_HEIGHT - this.geo.rollTopY);
       const wfW = Math.max(1, Math.round(this.geo.kbW * this.dpr));
-      const wfH = Math.max(1, Math.round(Math.max(1, this.geo.rollH) * this.dpr));
+      const wfH = Math.max(1, Math.round(Math.max(1, effRollH) * this.dpr));
       if (wfW !== this._lastWfW || wfH !== this._lastWfH) {
         this.wfCanvas.width = wfW;
         this.wfCanvas.height = wfH;
@@ -278,7 +357,7 @@
       }
 
       // Scale scroll speed smoothly to roll height and user-configured effectSpeed multiplier
-      const baseSpeed = this.geo.rollH > 0 ? Math.max(75, this.geo.rollH * 0.82) : 140;
+      const baseSpeed = effRollH > 0 ? Math.max(75, effRollH * 0.82) : 140;
       const speedMult = clamp(Number(this.appearance.effectSpeed ?? 1.0), 0.25, 3.0);
       this.scrollSpeedPxPerSec = baseSpeed * speedMult;
     }
@@ -484,21 +563,22 @@
     _spawnSparks(midi, velocity, colorHex) {
       const key = this.geo.keys[midi];
       if (!key) return;
-      const count = 3 + Math.round((velocity / 127) * 5);
+      const count = 3 + Math.round((velocity / 127) * 4);
+      const spawnY = this.geo.kbY - FELT_BAR_HEIGHT - 2;
       for (let i = 0; i < count; i++) {
-        if (this.sparks.length >= MAX_SPARKS) {
+        while (this.sparks.length >= MAX_SPARKS) {
           this.sparks.shift();
         }
         const speedMult = clamp(Number(this.appearance.effectSpeed ?? 1.0), 0.25, 3.0);
         const sparkSpeedScale = Math.pow(speedMult, 0.7);
-        const spread = (Math.random() - 0.5) * key.w * 0.9;
-        const speed = (36 + Math.random() * 115 + (velocity / 127) * 40) * sparkSpeedScale;
+        const spread = (Math.random() - 0.5) * key.w * 0.90;
+        const speed = (62 + Math.random() * 135 + (velocity / 127) * 45) * sparkSpeedScale;
         this.sparks.push({
           x: key.cx + spread,
-          y: this.geo.kbY + 1,
-          vx: (Math.random() - 0.5) * 42,
+          y: spawnY - Math.random() * 4,
+          vx: (Math.random() - 0.5) * 46,
           vy: -speed,
-          size: 1.5 + Math.random() * 2.8,
+          size: 1.4 + Math.random() * 2.6,
           life: 0,
           maxLife: 0.45 + Math.random() * 0.55,
           colorHex,
@@ -554,21 +634,37 @@
       ctx.clearRect(0, 0, this.width, this.height);
 
       // ================================================================
-      // LAYER 1: Keyboard Base ONLY (keyboardOpacity applies strictly here)
+      // LAYER 1A: Chassis / Compact Card Housing (keyboardOpacity applies ONLY here)
       // ================================================================
-      this._renderKeyboardBaseLayer(ctx);
+      this._renderChassisBase(ctx);
 
       // ================================================================
-      // LAYER 2: Waterfall Note Bars (globalAlpha = 1.0, top 35% fade out)
+      // LAYER 2: Waterfall Note Bars (globalAlpha = 1.0, top 35% fade out, ends at felt bar)
       // ================================================================
       if (this.appearance.showWaterfall && this.bars.length > 0) {
         this._renderWaterfallLayer(ctx, now);
       }
 
       // ================================================================
-      // LAYER 3: Active Key Highlights & Starlight Sparks (always vivid)
+      // STRICT 4-STAGE KEYBOARD Z-ORDER SEPARATION
+      //   1) All white key bases (Layer 1 opacity)
+      //   2) Active white key fills & glow (clipped to white key minus adjacent black keys)
+      //   3) All black key bases (Layer 1 opacity)
+      //   4) Active black key fills & glow
       // ================================================================
-      this._renderActiveHighlightsLayer(ctx, now);
+      this._renderWhiteKeysBase(ctx);
+      this._renderActiveWhiteKeys(ctx);
+      this._renderBlackKeysBase(ctx);
+      this._renderActiveBlackKeys(ctx);
+
+      // ================================================================
+      // TOP FELT BAR & 1px THEME ACCENT LINE (clean launch boundary above keys)
+      // ================================================================
+      this._renderTopFeltBar(ctx);
+
+      // ================================================================
+      // LAYER 3B: Luminous Additive Sparks (no dark strokes, cap = 180)
+      // ================================================================
       if (this.appearance.showSparks && this.sparks.length > 0) {
         this._renderSparksLayer(ctx, now);
       }
@@ -576,15 +672,13 @@
       ctx.restore();
     }
 
-    _renderKeyboardBaseLayer(ctx) {
-      const { mode, cardX, cardY, cardW, cardH, kbX, kbY, kbW, kbH, whiteKeys, blackKeys } = this.geo;
-      const app = this.appearance;
-      const opacity = clamp(Number(app.keyboardOpacity), 0, 1);
+    _renderChassisBase(ctx) {
+      const { mode, cardX, cardY, cardW, cardH, kbX, kbY, kbW, kbH } = this.geo;
+      const opacity = clamp(Number(this.appearance.keyboardOpacity), 0, 1);
       if (opacity <= 0.002) return;
 
-      const borderRgb = hexToRgb(app.keyBorderColor);
-      const whiteRgb = hexToRgb(app.whiteKeyColor);
-      const blackRgb = hexToRgb(app.blackKeyColor);
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const frameStroke = isEllynight ? ELLYNIGHT_THEME.frameBorder : "#2A314A";
 
       ctx.save();
       ctx.globalAlpha = opacity;
@@ -608,31 +702,39 @@
         ctx.restore();
 
         ctx.lineWidth = 1.25;
-        ctx.strokeStyle = THEME_BORDERS.frame;
+        ctx.strokeStyle = frameStroke;
         ctx.stroke();
-
-        // Thin top accent line above keyboard (1.5px)
-        ctx.fillStyle = THEME_BORDERS.topAccent;
-        ctx.fillRect(kbX, kbY - 1.5, kbW, 1.5);
       } else {
         // Full-bar Midnight Glass chassis behind the 88 keys
         const framePad = 5;
-        drawRoundedRect(ctx, kbX - framePad, kbY - 4, kbW + framePad * 2, kbH + 9, 10);
-        const frameGrad = ctx.createLinearGradient(0, kbY - 4, 0, kbY + kbH + 5);
+        drawRoundedRect(ctx, kbX - framePad, kbY - FELT_BAR_HEIGHT - 1, kbW + framePad * 2, kbH + FELT_BAR_HEIGHT + 6, 10);
+        const frameGrad = ctx.createLinearGradient(0, kbY - FELT_BAR_HEIGHT - 1, 0, kbY + kbH + 5);
         frameGrad.addColorStop(0, "rgba(10, 15, 34, 0.92)");
         frameGrad.addColorStop(1, "rgba(6, 9, 22, 0.96)");
         ctx.fillStyle = frameGrad;
         ctx.fill();
         ctx.lineWidth = 1.25;
-        ctx.strokeStyle = THEME_BORDERS.frame;
+        ctx.strokeStyle = frameStroke;
         ctx.stroke();
-
-        // Thin top accent line above keyboard (1.5px)
-        ctx.fillStyle = THEME_BORDERS.topAccent;
-        ctx.fillRect(kbX, kbY - 1.5, kbW, 1.5);
       }
 
-      // White keys (52 keys, A0..C8) — inactive base fill preserved from user config
+      ctx.restore();
+    }
+
+    _renderWhiteKeysBase(ctx) {
+      const { kbY, kbH, whiteKeys } = this.geo;
+      const app = this.appearance;
+      const opacity = clamp(Number(app.keyboardOpacity), 0, 1);
+      if (opacity <= 0.002) return;
+
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const borderRgb = hexToRgb(app.keyBorderColor);
+      const whiteRgb = hexToRgb(app.whiteKeyColor);
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
+
+      // White keys (52 keys, A0..C8) — inactive base fill strictly preserved from user config
       const whiteGrad = ctx.createLinearGradient(0, kbY, 0, kbY + kbH);
       whiteGrad.addColorStop(0, `rgb(${Math.max(0, whiteRgb.r - 12)}, ${Math.max(0, whiteRgb.g - 12)}, ${Math.max(0, whiteRgb.b - 10)})`);
       whiteGrad.addColorStop(0.22, app.whiteKeyColor);
@@ -641,7 +743,9 @@
       const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
       const keyGap = ww > 12 ? 1.0 : ww > 6 ? 0.6 : 0.35;
       const keyRadius = ww > 10 ? 2.5 : 1.5;
-      const borderStroke = app.preset === "custom" ? app.keyBorderColor : THEME_BORDERS.whiteDivider;
+      const borderStroke = isEllynight
+        ? ELLYNIGHT_THEME.whiteDivider
+        : (app.preset === "custom" ? app.keyBorderColor : ELLYNIGHT_THEME.whiteDivider);
       const strokeW = ww < 7 ? 0.75 : 1.0;
 
       for (let i = 0; i < whiteKeys.length; i++) {
@@ -662,7 +766,9 @@
         ctx.font = `600 ${labelFontSize}px "Segoe UI", system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = app.preset === "silver_white" ? "rgba(74, 88, 128, 0.72)" : `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.72)`;
+        ctx.fillStyle = app.preset === "silver_white" || isEllynight
+          ? "rgba(74, 88, 128, 0.72)"
+          : `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.72)`;
         for (let i = 0; i < whiteKeys.length; i++) {
           const k = whiteKeys[i];
           if (k.pc === 0) {
@@ -672,7 +778,23 @@
         }
       }
 
-      // Black keys (36 keys) — inactive base fill preserved from user config
+      ctx.restore();
+    }
+
+    _renderBlackKeysBase(ctx) {
+      const { kbY, whiteKeys, blackKeys } = this.geo;
+      const app = this.appearance;
+      const opacity = clamp(Number(app.keyboardOpacity), 0, 1);
+      if (opacity <= 0.002) return;
+
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const blackRgb = hexToRgb(app.blackKeyColor);
+      const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
+
+      // Black keys (36 keys) — inactive base fill strictly preserved from user config
       const blackGrad = ctx.createLinearGradient(0, kbY, 0, kbY + this.geo.blackH);
       blackGrad.addColorStop(0, `rgb(${Math.min(255, blackRgb.r + 18)}, ${Math.min(255, blackRgb.g + 22)}, ${Math.min(255, blackRgb.b + 36)})`);
       blackGrad.addColorStop(0.75, app.blackKeyColor);
@@ -680,6 +802,7 @@
 
       const blackRadius = ww > 10 ? 2.5 : 1.4;
       const blackStrokeW = ww < 7 ? 0.75 : 1.0;
+      const blackStroke = isEllynight ? ELLYNIGHT_THEME.blackBorder : "#3A4366";
 
       for (let i = 0; i < blackKeys.length; i++) {
         const k = blackKeys[i];
@@ -687,7 +810,7 @@
         ctx.fillStyle = blackGrad;
         ctx.fill();
         ctx.lineWidth = blackStrokeW;
-        ctx.strokeStyle = THEME_BORDERS.blackBorder;
+        ctx.strokeStyle = blackStroke;
         ctx.stroke();
 
         // Top glass bevel highlight
@@ -695,30 +818,82 @@
         ctx.fillRect(k.x + 1, k.y + 1, Math.max(1, k.w - 2), Math.max(1.5, k.h * 0.14));
       }
 
+      ctx.restore();
+    }
+
+    _renderTopFeltBar(ctx) {
+      const { kbX, kbY, kbW, kbH } = this.geo;
+      const opacity = clamp(Number(this.appearance.keyboardOpacity), 0, 1);
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const feltTop = kbY - FELT_BAR_HEIGHT;
+
+      ctx.save();
+
+      // Dark 4px felt rail along the top boundary of the 88 keys
+      if (opacity > 0.002) {
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = ELLYNIGHT_THEME.feltBar;
+        ctx.fillRect(kbX, feltTop, kbW, FELT_BAR_HEIGHT);
+
+        // Subtle 1px drop shadow cast onto key tops
+        ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+        ctx.fillRect(kbX, kbY, kbW, 1);
+      }
+
+      // 1px theme accent line (~50% opacity at rest, slightly brighter on active notes/pedal)
+      ctx.globalAlpha = 1.0;
+      const activeBoost = this.pressedNotes.size > 0 || this.pedalGlow > 0.02
+        ? Math.min(0.28, this.pedalGlow * 0.18 + (this.pressedNotes.size > 0 ? 0.12 : 0))
+        : 0;
+      const accentAlpha = (0.50 + activeBoost).toFixed(2);
+      if (isEllynight) {
+        ctx.fillStyle = `rgba(59, 130, 246, ${accentAlpha})`;
+      } else {
+        const pinkRgb = this._getPinkAccentRgb();
+        ctx.fillStyle = `rgba(${pinkRgb}, ${accentAlpha})`;
+      }
+      ctx.fillRect(kbX, feltTop, kbW, 1);
+
       // Split point subtle divider notch when in split mode
-      if (this.appearance.effectColorMode === "split") {
+      if (opacity > 0.002 && !isEllynight && this.appearance.effectColorMode === "split") {
         const splitKey = this.geo.keys[this.splitMidi];
         if (splitKey) {
           const sx = splitKey.isBlack ? splitKey.cx : splitKey.x;
-          ctx.strokeStyle = "rgba(179, 136, 255, 0.48)";
+          ctx.globalAlpha = opacity;
+          ctx.strokeStyle = "rgba(179, 136, 255, 0.55)";
           ctx.lineWidth = 1.5;
           ctx.beginPath();
-          ctx.moveTo(sx, kbY - 4);
+          ctx.moveTo(sx, feltTop);
           ctx.lineTo(sx, kbY + Math.min(12, kbH * 0.25));
           ctx.stroke();
         }
+      }
+
+      // Subtle bottom sustain pedal ambient bar
+      if (this.pedalGlow > 0.02) {
+        ctx.globalAlpha = 1.0;
+        if (isEllynight) {
+          ctx.fillStyle = `rgba(59, 130, 246, ${(this.pedalGlow * 0.55).toFixed(2)})`;
+        } else {
+          const pinkRgb = this._getPinkAccentRgb();
+          ctx.fillStyle = `rgba(${pinkRgb}, ${(this.pedalGlow * 0.55).toFixed(2)})`;
+        }
+        ctx.fillRect(kbX, kbY + kbH + 1, kbW, 2);
       }
 
       ctx.restore();
     }
 
     _renderWaterfallLayer(ctx, now) {
-      const { kbX, rollTopY, rollH, kbW, keys } = this.geo;
-      if (rollH < 8) return;
+      const { kbX, kbY, rollTopY, kbW, keys } = this.geo;
+      const effRollH = Math.max(0, kbY - FELT_BAR_HEIGHT - rollTopY);
+      if (effRollH < 8) return;
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+
       const wCtx = this.wfCtx;
       wCtx.save();
       wCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      wCtx.clearRect(0, 0, kbW, rollH);
+      wCtx.clearRect(0, 0, kbW, effRollH);
 
       const speed = this.scrollSpeedPxPerSec / 1000; // px per ms
       const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
@@ -728,93 +903,96 @@
         const k = keys[b.midi];
         if (!k) continue;
 
-        const barBottom = b.endAt === null ? rollH : rollH - (now - b.endAt) * speed;
-        const barTop = rollH - (now - b.startAt) * speed;
-        if (barBottom <= 0 || barTop >= rollH) continue;
+        const barBottom = b.endAt === null ? effRollH : effRollH - (now - b.endAt) * speed;
+        const barTop = effRollH - (now - b.startAt) * speed;
+        if (barBottom <= 0 || barTop >= effRollH) continue;
 
         const drawTop = Math.max(-8, barTop);
-        const drawBottom = Math.min(rollH, barBottom);
+        const drawBottom = Math.min(effRollH, barBottom);
         const drawH = Math.max(4, drawBottom - drawTop);
 
         const w = Math.max(2, k.w * widthRatio);
         const x = (k.cx - kbX) - w * 0.5;
-        const pal = this.derivePalette(b.colorHex);
-        const isRoyalBlue = (b.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
+        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(b.colorHex);
+        const pal = this.derivePalette(effectiveHex);
         const velFactor = 0.55 + (b.velocity / 127) * 0.45;
         const barRadius = Math.min(5, w * 0.45);
 
-        // Restrained outer glow (10~13px) so overlapping chords stay legible
         wCtx.save();
-        wCtx.shadowColor = isRoyalBlue ? "rgba(59, 130, 246, 0.72)" : `rgba(${pal.rgb}, 0.72)`;
-        wCtx.shadowBlur = 10 + velFactor * 3;
+        if (isEllynight) {
+          // Subtle legibility drop shadow so Royal Blue bars stand out over bright backgrounds
+          wCtx.shadowColor = ELLYNIGHT_THEME.barShadow;
+          wCtx.shadowBlur = 6;
+          wCtx.shadowOffsetY = 1;
+          wCtx.fillStyle = ELLYNIGHT_THEME.barBody;
+          drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
+          wCtx.fill();
 
-        // Waterfall note bar body
-        wCtx.fillStyle = isRoyalBlue ? "rgba(59, 130, 246, 0.85)" : `rgba(${pal.rgb}, 0.85)`;
-        drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
-        wCtx.fill();
+          // Crisp 1px border (#DCE6FF)
+          wCtx.shadowBlur = 0;
+          wCtx.shadowOffsetY = 0;
+          wCtx.lineWidth = 1;
+          wCtx.strokeStyle = ELLYNIGHT_THEME.barBorder;
+          drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
+          wCtx.stroke();
 
-        // Crisp 1px luminous border (#DCE6FF for Royal Blue)
-        wCtx.shadowBlur = 0;
-        wCtx.lineWidth = 1;
-        wCtx.strokeStyle = isRoyalBlue ? "#DCE6FF" : pal.core;
-        drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
-        wCtx.stroke();
+          // Subtle luminous inner core stripe
+          const coreW = Math.max(1, w * 0.34);
+          wCtx.fillStyle = `rgba(238, 245, 255, ${(0.18 + velFactor * 0.16).toFixed(2)})`;
+          drawRoundedRect(wCtx, x + (w - coreW) * 0.5, drawTop + 1.5, coreW, Math.max(2, drawH - 3), coreW * 0.5);
+          wCtx.fill();
+        } else {
+          // Preserve vibrant pink/magenta bar appearance
+          wCtx.shadowColor = `rgba(${pal.rgb}, 0.72)`;
+          wCtx.shadowBlur = 10 + velFactor * 3;
+          wCtx.fillStyle = `rgba(${pal.rgb}, 0.85)`;
+          drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
+          wCtx.fill();
 
-        // Subtle luminous inner core stripe
-        const coreW = Math.max(1, w * 0.34);
-        wCtx.fillStyle = isRoyalBlue
-          ? `rgba(238, 245, 255, ${(0.18 + velFactor * 0.18).toFixed(2)})`
-          : `rgba(255, 255, 255, ${(0.18 + velFactor * 0.20).toFixed(2)})`;
-        drawRoundedRect(wCtx, x + (w - coreW) * 0.5, drawTop + 1.5, coreW, Math.max(2, drawH - 3), coreW * 0.5);
-        wCtx.fill();
+          wCtx.shadowBlur = 0;
+          wCtx.lineWidth = 1;
+          wCtx.strokeStyle = pal.core;
+          drawRoundedRect(wCtx, x, drawTop, w, drawH, barRadius);
+          wCtx.stroke();
+
+          const coreW = Math.max(1, w * 0.34);
+          wCtx.fillStyle = `rgba(255, 255, 255, ${(0.18 + velFactor * 0.20).toFixed(2)})`;
+          drawRoundedRect(wCtx, x + (w - coreW) * 0.5, drawTop + 1.5, coreW, Math.max(2, drawH - 3), coreW * 0.5);
+          wCtx.fill();
+        }
         wCtx.restore();
       }
 
       // Top 35% fade-out mask (prevents hard rectangular clipping at top edge)
       wCtx.globalCompositeOperation = "destination-in";
-      const fadeGrad = wCtx.createLinearGradient(0, 0, 0, rollH);
+      const fadeGrad = wCtx.createLinearGradient(0, 0, 0, effRollH);
       fadeGrad.addColorStop(0.0, "rgba(0, 0, 0, 0)");
       fadeGrad.addColorStop(0.35, "rgba(0, 0, 0, 1)");
       fadeGrad.addColorStop(1.0, "rgba(0, 0, 0, 1)");
       wCtx.fillStyle = fadeGrad;
-      wCtx.fillRect(0, 0, kbW, rollH);
+      wCtx.fillRect(0, 0, kbW, effRollH);
       wCtx.globalCompositeOperation = "source-over";
       wCtx.restore();
 
       // Composite waterfall at FULL opacity (independent of keyboardOpacity)
       ctx.save();
       ctx.globalAlpha = 1.0;
-      ctx.drawImage(this.wfCanvas, 0, 0, this.wfCanvas.width, this.wfCanvas.height, kbX, rollTopY, kbW, rollH);
+      ctx.drawImage(this.wfCanvas, 0, 0, this.wfCanvas.width, this.wfCanvas.height, kbX, rollTopY, kbW, effRollH);
       ctx.restore();
     }
 
-    _renderActiveHighlightsLayer(ctx) {
-      const { kbX, kbY, kbW, kbH, whiteKeys, blackKeys } = this.geo;
+    _renderActiveWhiteKeys(ctx) {
+      const { whiteKeys, keys } = this.geo;
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
+      const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
+      const keyGap = ww > 12 ? 1.0 : ww > 6 ? 0.6 : 0.35;
+      const clipRadius = ww > 10 ? 2.5 : 1.5;
 
       ctx.save();
       ctx.globalAlpha = 1.0;
 
-      // Subtle glowing rim along keyboard top edge during active notes
-      if (this.pressedNotes.size > 0 || this.pedalGlow > 0.02) {
-        const rimAlpha = Math.min(0.75, 0.25 + this.pedalGlow * 0.35 + (this.pressedNotes.size > 0 ? 0.12 : 0));
-        const rimGrad = ctx.createLinearGradient(kbX, kbY - 1.5, kbX + kbW, kbY - 1.5);
-        const lhHex = this.appearance.effectColorMode === "single"
-          ? this.appearance.singleEffectColor
-          : this.appearance.leftHandColor;
-        const rhHex = this.appearance.effectColorMode === "single"
-          ? this.appearance.singleEffectColor
-          : this.appearance.rightHandColor;
-        const lh = this.derivePalette(lhHex);
-        const rh = this.derivePalette(rhHex);
-        rimGrad.addColorStop(0, `rgba(${lh.rgb}, ${rimAlpha.toFixed(2)})`);
-        rimGrad.addColorStop(1, `rgba(${rh.rgb}, ${rimAlpha.toFixed(2)})`);
-        ctx.fillStyle = rimGrad;
-        ctx.fillRect(kbX, kbY - 1.5, kbW, 1.5);
-      }
-
-      // Active white keys — physically pressed keys always shown; sustain glow shown only if showSustainEffect is ON
-      const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
-      const keyGap = whiteKeys[0] && whiteKeys[0].w > 10 ? 1.0 : 0.6;
+      // Stage 2: Pressed/sustained white keys clipped strictly to their own rect MINUS neighboring black keys
       for (let i = 0; i < whiteKeys.length; i++) {
         const k = whiteKeys[i];
         const held = this.pressedNotes.get(k.midi);
@@ -822,23 +1000,45 @@
         if (!held && !sust) continue;
 
         const data = held || sust;
-        const pal = this.derivePalette(data.colorHex);
-        const isRoyalBlue = (data.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
-        const fullW = Math.max(1, k.w - keyGap);
-        const w = Math.max(2, fullW * widthRatio);
+        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(data.colorHex);
+        const pal = this.derivePalette(effectiveHex);
+
+        const keyX = k.x + keyGap * 0.5;
+        const keyW = Math.max(1, k.w - keyGap);
+        const w = Math.max(2, keyW * widthRatio);
         const x = k.cx - w * 0.5;
-        const radius = widthRatio >= 0.98 ? 2.5 : Math.min(4, w * 0.48);
+        const radius = widthRatio >= 0.98 ? clipRadius : Math.min(4, w * 0.48);
         const velFactor = 0.55 + (data.velocity / 127) * 0.45;
 
         ctx.save();
-        ctx.shadowColor = isRoyalBlue ? "rgba(59, 130, 246, 0.72)" : `rgba(${pal.rgb}, 0.72)`;
+
+        // Step A: Clip strictly to this white key's inner rounded rect
+        drawRoundedRect(ctx, keyX, k.y + 1, keyW, k.h - 2, clipRadius);
+        ctx.clip();
+
+        // Step B: Punch out adjacent black key bounds so 0px of fill OR glow can bleed onto black keys
+        const leftBk = keys[k.midi - 1];
+        const rightBk = keys[k.midi + 1];
+        if ((leftBk && leftBk.isBlack) || (rightBk && rightBk.isBlack)) {
+          ctx.beginPath();
+          ctx.rect(keyX - 2, k.y - 2, keyW + 4, k.h + 4);
+          if (leftBk && leftBk.isBlack) {
+            ctx.rect(leftBk.x - 0.5, leftBk.y - 1, leftBk.w + 1, leftBk.h + 1.5);
+          }
+          if (rightBk && rightBk.isBlack) {
+            ctx.rect(rightBk.x - 0.5, rightBk.y - 1, rightBk.w + 1, rightBk.h + 1.5);
+          }
+          ctx.clip("evenodd");
+        }
+
+        ctx.shadowColor = isEllynight ? ELLYNIGHT_THEME.glowColor : `rgba(${pal.rgb}, 0.72)`;
         ctx.shadowBlur = held ? 10 + velFactor * 4 : 8;
 
         const grad = ctx.createLinearGradient(0, k.y + 1, 0, k.y + k.h - 1);
-        if (isRoyalBlue) {
+        if (isEllynight) {
           if (held) {
-            grad.addColorStop(0, "#DCE6FF");
-            grad.addColorStop(1, "#6EA0FF");
+            grad.addColorStop(0, ELLYNIGHT_THEME.whitePressTop);
+            grad.addColorStop(1, ELLYNIGHT_THEME.whitePressBottom);
           } else {
             grad.addColorStop(0, "rgba(220, 230, 255, 0.72)");
             grad.addColorStop(1, "rgba(110, 160, 255, 0.38)");
@@ -859,21 +1059,32 @@
           if (widthRatio < 0.95) {
             ctx.shadowBlur = 0;
             const innerW = Math.max(1, w * 0.30);
-            ctx.fillStyle = isRoyalBlue
+            ctx.fillStyle = isEllynight
               ? `rgba(238, 245, 255, ${(0.20 + velFactor * 0.18).toFixed(2)})`
               : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
             drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
             ctx.fill();
           }
           ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
-          ctx.strokeStyle = isRoyalBlue ? "#DCE6FF" : pal.core;
+          ctx.strokeStyle = isEllynight ? ELLYNIGHT_THEME.whitePressTop : pal.core;
           drawRoundedRect(ctx, x, k.y + 1, w, k.h - 2, radius);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Active black keys drawn on top — sustain glow shown only if showSustainEffect is ON
+      ctx.restore();
+    }
+
+    _renderActiveBlackKeys(ctx) {
+      const { blackKeys } = this.geo;
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
+
+      ctx.save();
+      ctx.globalAlpha = 1.0;
+
+      // Stage 4: Active black keys drawn strictly on top of all black key bases
       for (let i = 0; i < blackKeys.length; i++) {
         const k = blackKeys[i];
         const held = this.pressedNotes.get(k.midi);
@@ -881,22 +1092,22 @@
         if (!held && !sust) continue;
 
         const data = held || sust;
-        const pal = this.derivePalette(data.colorHex);
-        const isRoyalBlue = (data.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
+        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(data.colorHex);
+        const pal = this.derivePalette(effectiveHex);
         const w = Math.max(2, k.w * widthRatio);
         const x = k.cx - w * 0.5;
         const radius = widthRatio >= 0.98 ? 2.5 : Math.min(3, w * 0.45);
         const velFactor = 0.55 + (data.velocity / 127) * 0.45;
 
         ctx.save();
-        ctx.shadowColor = isRoyalBlue ? "rgba(59, 130, 246, 0.72)" : `rgba(${pal.rgb}, 0.72)`;
+        ctx.shadowColor = isEllynight ? ELLYNIGHT_THEME.glowColor : `rgba(${pal.rgb}, 0.72)`;
         ctx.shadowBlur = held ? 10 + velFactor * 4 : 8;
 
         const grad = ctx.createLinearGradient(0, k.y, 0, k.y + k.h);
-        if (isRoyalBlue) {
+        if (isEllynight) {
           if (held) {
-            grad.addColorStop(0, "#EEF5FF");
-            grad.addColorStop(1, "#3B82F6");
+            grad.addColorStop(0, ELLYNIGHT_THEME.blackPressTop);
+            grad.addColorStop(1, ELLYNIGHT_THEME.blackPressBottom);
           } else {
             grad.addColorStop(0, "rgba(238, 245, 255, 0.72)");
             grad.addColorStop(1, "rgba(59, 130, 246, 0.42)");
@@ -917,63 +1128,75 @@
           if (widthRatio < 0.95) {
             ctx.shadowBlur = 0;
             const innerW = Math.max(1, w * 0.30);
-            ctx.fillStyle = isRoyalBlue
+            ctx.fillStyle = isEllynight
               ? `rgba(238, 245, 255, ${(0.22 + velFactor * 0.18).toFixed(2)})`
               : `rgba(255, 255, 255, ${(0.24 + velFactor * 0.22).toFixed(2)})`;
             drawRoundedRect(ctx, k.cx - innerW * 0.5, k.y + 2, innerW, Math.max(2, k.h - 4), innerW * 0.5);
             ctx.fill();
           }
           ctx.lineWidth = widthRatio >= 0.98 ? 1.0 : 0.9;
-          ctx.strokeStyle = isRoyalBlue ? "#EEF5FF" : pal.core;
+          ctx.strokeStyle = isEllynight ? ELLYNIGHT_THEME.blackPressTop : pal.core;
           drawRoundedRect(ctx, x, k.y, w, k.h, radius);
           ctx.stroke();
         }
         ctx.restore();
       }
 
-      // Subtle bottom sustain pedal ambient bar (Royal Blue)
-      if (this.pedalGlow > 0.02) {
-        ctx.fillStyle = `rgba(59, 130, 246, ${(this.pedalGlow * 0.55).toFixed(2)})`;
-        ctx.fillRect(kbX, kbY + kbH + 1, kbW, 2);
-      }
-
       ctx.restore();
     }
 
     _renderSparksLayer(ctx, now) {
-      const { mode, cardX, cardY, cardW, cardH } = this.geo;
+      const { mode, cardX, cardY, cardW, cardH, kbX, kbY, kbW } = this.geo;
+      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const sparkBottom = Math.max(0, kbY - FELT_BAR_HEIGHT);
+
       ctx.save();
       if (mode === "compact") {
         const radius = clamp(Math.round(Math.min(cardW, cardH) * 0.045), 10, 16);
         drawRoundedRect(ctx, cardX, cardY, cardW, cardH, radius);
         ctx.clip();
       }
+      // Keep sparks strictly above the felt bar so additive halos never bleed onto black keys
+      ctx.beginPath();
+      ctx.rect(kbX - 24, 0, kbW + 48, sparkBottom);
+      ctx.clip();
+
       ctx.globalAlpha = 1.0;
       ctx.globalCompositeOperation = "lighter";
+      ctx.shadowBlur = 0;
 
       for (let i = 0; i < this.sparks.length; i++) {
         const s = this.sparks[i];
         const t = s.life / s.maxLife;
-        const twinkle = 0.7 + 0.3 * Math.sin(now * 0.018 + s.phase);
+        const twinkle = 0.72 + 0.28 * Math.sin(now * 0.018 + s.phase);
         const alpha = Math.pow(1 - t, 1.35) * twinkle;
         if (alpha <= 0.02) continue;
 
-        const pal = this.derivePalette(s.colorHex);
-        const isRoyalBlue = (s.colorHex || "").toUpperCase() === ROYAL_BLUE_HEX;
+        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(s.colorHex);
+        const pal = this.derivePalette(effectiveHex);
         const sz = s.size * (1 - t * 0.35);
+        const haloR = sz * 2.1;
 
-        // Soft circular Royal Blue outer halo (restrained so overlapping chords never blow out)
-        ctx.fillStyle = isRoyalBlue
-          ? `rgba(59, 130, 246, ${(alpha * 0.48).toFixed(3)})`
-          : `rgba(${pal.rgb}, ${(alpha * 0.48).toFixed(3)})`;
+        // Luminous additive radial halo — NO dark stroke / NO dark shadow
+        const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, haloR);
+        if (isEllynight) {
+          grad.addColorStop(0.0, `rgba(238, 245, 255, ${(alpha * 0.95).toFixed(3)})`);
+          grad.addColorStop(0.38, `rgba(59, 130, 246, ${(alpha * 0.72).toFixed(3)})`);
+          grad.addColorStop(1.0, "rgba(59, 130, 246, 0)");
+        } else {
+          grad.addColorStop(0.0, `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`);
+          grad.addColorStop(0.38, `rgba(${pal.sparkRgb}, ${(alpha * 0.72).toFixed(3)})`);
+          grad.addColorStop(1.0, `rgba(${pal.sparkRgb}, 0)`);
+        }
+        ctx.fillStyle = grad;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, sz * 2.0, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, haloR, 0, Math.PI * 2);
         ctx.fill();
 
-        // Crisp 4-point star sparkle core (#EEF5FF for Royal Blue)
-        ctx.fillStyle = isRoyalBlue
-          ? `rgba(238, 245, 255, ${(alpha * 0.95).toFixed(3)})`
-          : `rgba(255, 255, 255, ${(alpha * 0.95).toFixed(3)})`;
+        // Crisp luminous 4-point star sparkle core (fill ONLY, zero stroke)
+        ctx.fillStyle = isEllynight
+          ? `rgba(238, 245, 255, ${(alpha * 0.98).toFixed(3)})`
+          : `rgba(255, 255, 255, ${(alpha * 0.98).toFixed(3)})`;
         ctx.beginPath();
         ctx.moveTo(s.x, s.y - sz * 1.9);
         ctx.lineTo(s.x + sz * 0.42, s.y - sz * 0.42);

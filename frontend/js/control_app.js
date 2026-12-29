@@ -96,6 +96,11 @@
   const borderKeyColor = document.getElementById("border-key-color");
   const borderKeyHex = document.getElementById("border-key-hex");
 
+  const themePinkBtn = document.getElementById("theme-pink-btn");
+  const themeEllynightBtn = document.getElementById("theme-ellynight-btn");
+  const btnCopyThemePink = document.getElementById("btn-copy-theme-pink");
+  const btnCopyThemeEllynight = document.getElementById("btn-copy-theme-ellynight");
+
   const modeSplitBtn = document.getElementById("mode-split");
   const modeSingleBtn = document.getElementById("mode-single");
   const splitColorsBlock = document.getElementById("split-colors-block");
@@ -394,6 +399,11 @@
     borderKeyColor.value = appearance.keyBorderColor;
     borderKeyHex.textContent = appearance.keyBorderColor.toUpperCase();
 
+    // Color preset switcher (pink / ellynight)
+    const activeColorTheme = appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
+    if (themePinkBtn) themePinkBtn.classList.toggle("active", activeColorTheme !== "ellynight");
+    if (themeEllynightBtn) themeEllynightBtn.classList.toggle("active", activeColorTheme === "ellynight");
+
     // Effect colors
     const isSplit = appearance.effectColorMode !== "single";
     modeSplitBtn.classList.toggle("active", isSplit);
@@ -513,6 +523,36 @@
   bindColor(lhColor, lhHex, "leftHandColor", false);
   bindColor(rhColor, rhHex, "rightHandColor", false);
   bindColor(singleColor, singleHex, "singleEffectColor", false);
+
+  function setColorTheme(theme) {
+    const next = theme === "ellynight" ? "ellynight" : "pink";
+    if (config && config.appearance) {
+      config.appearance.colorTheme = next;
+    }
+    try { localStorage.setItem("midi_overlay_color_theme", next); } catch (_err) {}
+    if (themePinkBtn) themePinkBtn.classList.toggle("active", next !== "ellynight");
+    if (themeEllynightBtn) themeEllynightBtn.classList.toggle("active", next === "ellynight");
+    // Only update colorTheme — never overwrite inactive white/black key base colors
+    queuePatch({ appearance: { colorTheme: next } }, true);
+  }
+
+  function bindCopyUrlBtn(btn, pathStr) {
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      const fullUrl = `${location.origin}${pathStr}`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(fullUrl).catch(() => {});
+      }
+      const prev = btn.textContent;
+      btn.textContent = "복사됨!";
+      setTimeout(() => { btn.textContent = prev; }, 1200);
+    });
+  }
+
+  if (themePinkBtn) themePinkBtn.addEventListener("click", () => setColorTheme("pink"));
+  if (themeEllynightBtn) themeEllynightBtn.addEventListener("click", () => setColorTheme("ellynight"));
+  bindCopyUrlBtn(btnCopyThemePink, "/overlay?theme=pink");
+  bindCopyUrlBtn(btnCopyThemeEllynight, "/overlay?theme=ellynight");
 
   modeSplitBtn.addEventListener("click", () => {
     queuePatch({ appearance: { effectColorMode: "split" } }, true);

@@ -363,6 +363,8 @@
       const modeParamRaw = params.get("mode");
       const modeParam = modeParamRaw === "full" || modeParamRaw === "compact" ? modeParamRaw : null;
       const fitParam = params.get("fit") === "1";
+      const themeParamRaw = (params.get("theme") || "").toLowerCase();
+      const themeParam = themeParamRaw === "pink" || themeParamRaw === "ellynight" ? themeParamRaw : null;
       let chordOverrideActive = chordOverrideParam === "0" || chordOverrideParam === "1";
       let syncroomOverrideActive = syncroomOverrideParam === "0" || syncroomOverrideParam === "1";
       let initialConfigSeen = false;
@@ -379,6 +381,14 @@
       const renderer = new window.PianoRenderer(canvas);
       const syncroomHud = new window.SyncroomHud(syncroomHudEl);
       renderer.setLayoutOverride({ mode: modeParam, fit: fitParam });
+      renderer.setThemeOverride(themeParam);
+
+      // Apply localStorage theme fallback before WS connects when no URL ?theme= override is set
+      let savedLocalTheme = null;
+      try {
+        const stored = localStorage.getItem("midi_overlay_color_theme");
+        if (stored === "pink" || stored === "ellynight") savedLocalTheme = stored;
+      } catch (_err) {}
 
       let currentConfig = {
         midi: { portName: "Ellynight_MIDI_Out", delayMs: 70, splitMidi: 60 },
@@ -395,6 +405,7 @@
           rightHandColor: "#B388FF",
           effectWidthRatio: 0.55,
           effectSpeed: 1.0,
+          colorTheme: savedLocalTheme || "pink",
           showWaterfall: true,
           showSparks: true,
           showSustainEffect: false,
@@ -548,8 +559,12 @@
         }
 
         renderer.setConfig(cfg);
+        if (cfg.appearance && (cfg.appearance.colorTheme === "pink" || cfg.appearance.colorTheme === "ellynight")) {
+          try { localStorage.setItem("midi_overlay_color_theme", cfg.appearance.colorTheme); } catch (_err) {}
+        }
         canvas.dataset.effectWidthRatio = String(renderer.appearance.effectWidthRatio);
         canvas.dataset.effectSpeed = String(renderer.appearance.effectSpeed);
+        canvas.dataset.colorTheme = renderer.getEffectiveColorTheme();
 
         const serverChordEnabled = !(cfg.chordHud && cfg.chordHud.enabled === false);
         let effectiveChordEnabled = serverChordEnabled;
@@ -751,6 +766,9 @@
             keyboardOpacity: renderer.appearance.keyboardOpacity,
             effectWidthRatio: renderer.appearance.effectWidthRatio,
             effectSpeed: renderer.appearance.effectSpeed,
+            colorTheme: renderer.getEffectiveColorTheme(),
+            themeOverride: renderer.themeOverride,
+            maxSparks: 180,
             chordEnabled: chordEngine.enabled,
             currentChord: chordEngine.currentChord,
             chordHistory: chordEngine.history.slice(),
