@@ -20,9 +20,19 @@
   const MAX_SPARKS = 180;
   const FELT_BAR_HEIGHT = 4;
 
-  // Color presets (inactive white/black key base fills are ALWAYS preserved from user config)
+  // Layer 2 effect presets (inactive white/black key base fills belong ONLY to Layer 1)
   const ROYAL_BLUE_HEX = "#3B82F6";
   const PINK_FALLBACK_HEX = "#D85FCE";
+  const PINK_EFFECT_COLORS = {
+    single: "#D85FCE",
+    left: "#EC4899",
+    right: "#D85FCE",
+  };
+  const ELLYNIGHT_EFFECT_COLORS = {
+    single: "#3B82F6",
+    left: "#6EA0FF",
+    right: "#3B82F6",
+  };
   const ELLYNIGHT_THEME = {
     frameBorder: "#2A314A",
     feltBar: "#1E2438",
@@ -175,7 +185,8 @@
       };
 
       this.appearance = {
-        preset: "midnight_glass",
+        keyboardTheme: "midnight_glass",
+        effectTheme: "pink",
         keyboardOpacity: 0.85,
         whiteKeyColor: "#161E3A",
         blackKeyColor: "#090D1D",
@@ -186,7 +197,6 @@
         rightHandColor: "#B388FF",
         effectWidthRatio: 0.55,
         effectSpeed: 1.0,
-        colorTheme: "pink",
         showWaterfall: true,
         showSparks: true,
         showSustainEffect: false,
@@ -239,39 +249,65 @@
       this.themeOverride = theme === "pink" || theme === "ellynight" ? theme : null;
     }
 
-    getEffectiveColorTheme() {
+    getEffectiveEffectTheme() {
       if (this.themeOverride === "pink" || this.themeOverride === "ellynight") {
         return this.themeOverride;
       }
-      return this.appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
+      if (this.appearance.effectTheme === "ellynight") return "ellynight";
+      if (this.appearance.effectTheme === "custom") return "custom";
+      return "pink";
     }
 
-    _getColorHexForPink(rawHex) {
-      const upper = (rawHex || "").toUpperCase();
-      if (this.themeOverride === "pink" && (!upper || upper === ROYAL_BLUE_HEX)) {
-        return PINK_FALLBACK_HEX;
+    getEffectiveColorTheme() {
+      return this.getEffectiveEffectTheme();
+    }
+
+    _resolveEffectHexForMidi(midi, fallbackHex) {
+      const fx = this.getEffectiveEffectTheme();
+      if (fx === "ellynight") {
+        return ELLYNIGHT_EFFECT_COLORS.single;
       }
-      return upper ? rawHex : PINK_FALLBACK_HEX;
+      if (fx === "pink") {
+        if (this.themeOverride === "pink") {
+          if (this.appearance.effectColorMode === "single") {
+            return PINK_EFFECT_COLORS.single;
+          }
+          return midi < this.splitMidi ? PINK_EFFECT_COLORS.left : PINK_EFFECT_COLORS.right;
+        }
+        const cfgHex = this.appearance.effectColorMode === "single"
+          ? (this.appearance.singleEffectColor || PINK_EFFECT_COLORS.single)
+          : (midi < this.splitMidi
+            ? (this.appearance.leftHandColor || PINK_EFFECT_COLORS.left)
+            : (this.appearance.rightHandColor || PINK_EFFECT_COLORS.right));
+        // Guard against stale Royal Blue hex while active theme is pink
+        return (cfgHex || "").toUpperCase() === ROYAL_BLUE_HEX ? PINK_EFFECT_COLORS.single : cfgHex;
+      }
+      // custom mode: strictly follow current user picker values or event snapshot
+      if (fallbackHex && typeof fallbackHex === "string") return fallbackHex;
+      return this.appearance.effectColorMode === "single"
+        ? (this.appearance.singleEffectColor || PINK_EFFECT_COLORS.single)
+        : (midi < this.splitMidi
+          ? (this.appearance.leftHandColor || "#2F6BFF")
+          : (this.appearance.rightHandColor || "#B388FF"));
     }
 
-    _getPinkAccentRgb() {
+    _getTopAccentRgb() {
+      const fx = this.getEffectiveEffectTheme();
+      if (fx === "ellynight") {
+        return "59, 130, 246";
+      }
+      if (fx === "pink") {
+        const hex = this._resolveEffectHexForMidi(60, PINK_EFFECT_COLORS.single);
+        return this.derivePalette(hex).rgb;
+      }
       const raw = this.appearance.effectColorMode === "single"
         ? this.appearance.singleEffectColor
         : (this.appearance.rightHandColor || this.appearance.leftHandColor);
-      const pal = this.derivePalette(this._getColorHexForPink(raw));
-      return pal.rgb;
+      return this.derivePalette(raw || PINK_EFFECT_COLORS.single).rgb;
     }
 
     getEffectColorForMidi(midi) {
-      if (this.getEffectiveColorTheme() === "ellynight") {
-        return ROYAL_BLUE_HEX;
-      }
-      if (this.appearance.effectColorMode === "single") {
-        return this._getColorHexForPink(this.appearance.singleEffectColor || PINK_FALLBACK_HEX);
-      }
-      return midi < this.splitMidi
-        ? this._getColorHexForPink(this.appearance.leftHandColor || "#2F6BFF")
-        : this._getColorHexForPink(this.appearance.rightHandColor || "#B388FF");
+      return this._resolveEffectHexForMidi(midi);
     }
 
     setLayoutOverride({ mode = null, fit = false } = {}) {
@@ -289,8 +325,13 @@
         this.appearance.effectWidthRatio = Number.isFinite(wr) ? clamp(wr, 0.20, 1.0) : 0.55;
         const sp = Number(this.appearance.effectSpeed);
         this.appearance.effectSpeed = Number.isFinite(sp) ? clamp(sp, 0.25, 3.0) : 1.0;
-        if (config.appearance.colorTheme !== undefined) {
-          this.appearance.colorTheme = config.appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
+        const incomingKb = config.appearance.keyboardTheme ?? config.appearance.preset;
+        if (incomingKb !== undefined) {
+          this.appearance.keyboardTheme = incomingKb;
+        }
+        const incomingFx = config.appearance.effectTheme ?? config.appearance.colorTheme;
+        if (incomingFx !== undefined) {
+          this.appearance.effectTheme = incomingFx === "ellynight" || incomingFx === "custom" ? incomingFx : "pink";
         }
         this.appearance.showSustainEffect = Boolean(this.appearance.showSustainEffect);
         if (!this.appearance.showSustainEffect) {
@@ -574,6 +615,7 @@
         const spread = (Math.random() - 0.5) * key.w * 0.90;
         const speed = (62 + Math.random() * 135 + (velocity / 127) * 45) * sparkSpeedScale;
         this.sparks.push({
+          midi,
           x: key.cx + spread,
           y: spawnY - Math.random() * 4,
           vx: (Math.random() - 0.5) * 46,
@@ -677,8 +719,7 @@
       const opacity = clamp(Number(this.appearance.keyboardOpacity), 0, 1);
       if (opacity <= 0.002) return;
 
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
-      const frameStroke = isEllynight ? ELLYNIGHT_THEME.frameBorder : "#2A314A";
+      const frameStroke = ELLYNIGHT_THEME.frameBorder;
 
       ctx.save();
       ctx.globalAlpha = opacity;
@@ -727,14 +768,14 @@
       const opacity = clamp(Number(app.keyboardOpacity), 0, 1);
       if (opacity <= 0.002) return;
 
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
       const borderRgb = hexToRgb(app.keyBorderColor);
       const whiteRgb = hexToRgb(app.whiteKeyColor);
+      const whiteLuminance = whiteRgb.r * 0.299 + whiteRgb.g * 0.587 + whiteRgb.b * 0.114;
 
       ctx.save();
       ctx.globalAlpha = opacity;
 
-      // White keys (52 keys, A0..C8) — inactive base fill strictly preserved from user config
+      // White keys (52 keys, A0..C8) — inactive base fill strictly owned by Layer 1 keyboardTheme
       const whiteGrad = ctx.createLinearGradient(0, kbY, 0, kbY + kbH);
       whiteGrad.addColorStop(0, `rgb(${Math.max(0, whiteRgb.r - 12)}, ${Math.max(0, whiteRgb.g - 12)}, ${Math.max(0, whiteRgb.b - 10)})`);
       whiteGrad.addColorStop(0.22, app.whiteKeyColor);
@@ -743,9 +784,7 @@
       const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
       const keyGap = ww > 12 ? 1.0 : ww > 6 ? 0.6 : 0.35;
       const keyRadius = ww > 10 ? 2.5 : 1.5;
-      const borderStroke = isEllynight
-        ? ELLYNIGHT_THEME.whiteDivider
-        : (app.preset === "custom" ? app.keyBorderColor : ELLYNIGHT_THEME.whiteDivider);
+      const borderStroke = app.keyBorderColor || ELLYNIGHT_THEME.whiteDivider;
       const strokeW = ww < 7 ? 0.75 : 1.0;
 
       for (let i = 0; i < whiteKeys.length; i++) {
@@ -760,13 +799,13 @@
         ctx.stroke();
       }
 
-      // Subtle octave C labels (C1..C8) on white keys when there is room
+      // Subtle octave C labels (C1..C8) on white keys — readable contrast independent of effectTheme
       const labelFontSize = Math.max(8, Math.min(11, Math.floor(ww * 0.44)));
       if (labelFontSize >= 8 && ww >= 13 && kbH >= 48) {
         ctx.font = `600 ${labelFontSize}px "Segoe UI", system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "bottom";
-        ctx.fillStyle = app.preset === "silver_white" || isEllynight
+        ctx.fillStyle = whiteLuminance > 140
           ? "rgba(74, 88, 128, 0.72)"
           : `rgba(${borderRgb.r}, ${borderRgb.g}, ${borderRgb.b}, 0.72)`;
         for (let i = 0; i < whiteKeys.length; i++) {
@@ -787,14 +826,13 @@
       const opacity = clamp(Number(app.keyboardOpacity), 0, 1);
       if (opacity <= 0.002) return;
 
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
       const blackRgb = hexToRgb(app.blackKeyColor);
       const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
 
       ctx.save();
       ctx.globalAlpha = opacity;
 
-      // Black keys (36 keys) — inactive base fill strictly preserved from user config
+      // Black keys (36 keys) — inactive base fill strictly owned by Layer 1 keyboardTheme
       const blackGrad = ctx.createLinearGradient(0, kbY, 0, kbY + this.geo.blackH);
       blackGrad.addColorStop(0, `rgb(${Math.min(255, blackRgb.r + 18)}, ${Math.min(255, blackRgb.g + 22)}, ${Math.min(255, blackRgb.b + 36)})`);
       blackGrad.addColorStop(0.75, app.blackKeyColor);
@@ -802,7 +840,7 @@
 
       const blackRadius = ww > 10 ? 2.5 : 1.4;
       const blackStrokeW = ww < 7 ? 0.75 : 1.0;
-      const blackStroke = isEllynight ? ELLYNIGHT_THEME.blackBorder : "#3A4366";
+      const blackStroke = ELLYNIGHT_THEME.blackBorder;
 
       for (let i = 0; i < blackKeys.length; i++) {
         const k = blackKeys[i];
@@ -824,7 +862,8 @@
     _renderTopFeltBar(ctx) {
       const { kbX, kbY, kbW, kbH } = this.geo;
       const opacity = clamp(Number(this.appearance.keyboardOpacity), 0, 1);
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const isEllynight = this.getEffectiveEffectTheme() === "ellynight";
+      const accentRgb = this._getTopAccentRgb();
       const feltTop = kbY - FELT_BAR_HEIGHT;
 
       ctx.save();
@@ -846,12 +885,7 @@
         ? Math.min(0.28, this.pedalGlow * 0.18 + (this.pressedNotes.size > 0 ? 0.12 : 0))
         : 0;
       const accentAlpha = (0.50 + activeBoost).toFixed(2);
-      if (isEllynight) {
-        ctx.fillStyle = `rgba(59, 130, 246, ${accentAlpha})`;
-      } else {
-        const pinkRgb = this._getPinkAccentRgb();
-        ctx.fillStyle = `rgba(${pinkRgb}, ${accentAlpha})`;
-      }
+      ctx.fillStyle = `rgba(${accentRgb}, ${accentAlpha})`;
       ctx.fillRect(kbX, feltTop, kbW, 1);
 
       // Split point subtle divider notch when in split mode
@@ -872,12 +906,7 @@
       // Subtle bottom sustain pedal ambient bar
       if (this.pedalGlow > 0.02) {
         ctx.globalAlpha = 1.0;
-        if (isEllynight) {
-          ctx.fillStyle = `rgba(59, 130, 246, ${(this.pedalGlow * 0.55).toFixed(2)})`;
-        } else {
-          const pinkRgb = this._getPinkAccentRgb();
-          ctx.fillStyle = `rgba(${pinkRgb}, ${(this.pedalGlow * 0.55).toFixed(2)})`;
-        }
+        ctx.fillStyle = `rgba(${accentRgb}, ${(this.pedalGlow * 0.55).toFixed(2)})`;
         ctx.fillRect(kbX, kbY + kbH + 1, kbW, 2);
       }
 
@@ -888,7 +917,7 @@
       const { kbX, kbY, rollTopY, kbW, keys } = this.geo;
       const effRollH = Math.max(0, kbY - FELT_BAR_HEIGHT - rollTopY);
       if (effRollH < 8) return;
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const isEllynight = this.getEffectiveEffectTheme() === "ellynight";
 
       const wCtx = this.wfCtx;
       wCtx.save();
@@ -913,7 +942,7 @@
 
         const w = Math.max(2, k.w * widthRatio);
         const x = (k.cx - kbX) - w * 0.5;
-        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(b.colorHex);
+        const effectiveHex = this._resolveEffectHexForMidi(b.midi, b.colorHex);
         const pal = this.derivePalette(effectiveHex);
         const velFactor = 0.55 + (b.velocity / 127) * 0.45;
         const barRadius = Math.min(5, w * 0.45);
@@ -983,7 +1012,7 @@
 
     _renderActiveWhiteKeys(ctx) {
       const { whiteKeys, keys } = this.geo;
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const isEllynight = this.getEffectiveEffectTheme() === "ellynight";
       const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
       const ww = whiteKeys[0] ? whiteKeys[0].w : 10;
       const keyGap = ww > 12 ? 1.0 : ww > 6 ? 0.6 : 0.35;
@@ -1000,7 +1029,7 @@
         if (!held && !sust) continue;
 
         const data = held || sust;
-        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(data.colorHex);
+        const effectiveHex = this._resolveEffectHexForMidi(k.midi, data.colorHex);
         const pal = this.derivePalette(effectiveHex);
 
         const keyX = k.x + keyGap * 0.5;
@@ -1078,7 +1107,7 @@
 
     _renderActiveBlackKeys(ctx) {
       const { blackKeys } = this.geo;
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const isEllynight = this.getEffectiveEffectTheme() === "ellynight";
       const widthRatio = clamp(Number(this.appearance.effectWidthRatio ?? 0.55), 0.20, 1.0);
 
       ctx.save();
@@ -1092,7 +1121,7 @@
         if (!held && !sust) continue;
 
         const data = held || sust;
-        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(data.colorHex);
+        const effectiveHex = this._resolveEffectHexForMidi(k.midi, data.colorHex);
         const pal = this.derivePalette(effectiveHex);
         const w = Math.max(2, k.w * widthRatio);
         const x = k.cx - w * 0.5;
@@ -1147,7 +1176,7 @@
 
     _renderSparksLayer(ctx, now) {
       const { mode, cardX, cardY, cardW, cardH, kbX, kbY, kbW } = this.geo;
-      const isEllynight = this.getEffectiveColorTheme() === "ellynight";
+      const isEllynight = this.getEffectiveEffectTheme() === "ellynight";
       const sparkBottom = Math.max(0, kbY - FELT_BAR_HEIGHT);
 
       ctx.save();
@@ -1172,7 +1201,7 @@
         const alpha = Math.pow(1 - t, 1.35) * twinkle;
         if (alpha <= 0.02) continue;
 
-        const effectiveHex = isEllynight ? ROYAL_BLUE_HEX : this._getColorHexForPink(s.colorHex);
+        const effectiveHex = this._resolveEffectHexForMidi(s.midi ?? 60, s.colorHex);
         const pal = this.derivePalette(effectiveHex);
         const sz = s.size * (1 - t * 0.35);
         const haloR = sz * 2.1;

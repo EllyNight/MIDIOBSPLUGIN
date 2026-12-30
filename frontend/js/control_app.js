@@ -2,7 +2,8 @@
   "use strict";
 
   const NOTE_NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-  const PRESETS = {
+  // Layer 1 ONLY: keyboard base color & opacity presets (never touch effect colors)
+  const KEYBOARD_PRESETS = {
     midnight_glass: {
       whiteKeyColor: "#161E3A",
       blackKeyColor: "#090D1D",
@@ -13,7 +14,6 @@
       whiteKeyColor: "#D8E1F8",
       blackKeyColor: "#141A30",
       keyBorderColor: "#C8D0E4",
-      singleEffectColor: "#3B82F6",
       keyboardOpacity: 0.90,
     },
     pure_dark: {
@@ -21,6 +21,20 @@
       blackKeyColor: "#04060E",
       keyBorderColor: "#2C3866",
       keyboardOpacity: 0.88,
+    },
+  };
+
+  // Layer 2 ONLY: effect / waterfall / spark / top accent presets (never touch keyboard base colors)
+  const EFFECT_PRESETS = {
+    pink: {
+      singleEffectColor: "#D85FCE",
+      leftHandColor: "#EC4899",
+      rightHandColor: "#D85FCE",
+    },
+    ellynight: {
+      singleEffectColor: "#3B82F6",
+      leftHandColor: "#6EA0FF",
+      rightHandColor: "#3B82F6",
     },
   };
 
@@ -383,9 +397,10 @@
     splitValue.textContent = midiToName(midi.splitMidi);
     updatePreviewMeta();
 
-    // Presets & Opacity
+    // Layer 1: Keyboard base presets & opacity
+    const activeKbTheme = appearance.keyboardTheme || appearance.preset || "midnight_glass";
     for (const btn of presetBtns) {
-      btn.classList.toggle("active", btn.dataset.preset === appearance.preset);
+      btn.classList.toggle("active", btn.dataset.keyboardTheme === activeKbTheme);
     }
     const opPct = Math.round(appearance.keyboardOpacity * 100);
     opacitySlider.value = String(opPct);
@@ -399,10 +414,10 @@
     borderKeyColor.value = appearance.keyBorderColor;
     borderKeyHex.textContent = appearance.keyBorderColor.toUpperCase();
 
-    // Color preset switcher (pink / ellynight)
-    const activeColorTheme = appearance.colorTheme === "ellynight" ? "ellynight" : "pink";
-    if (themePinkBtn) themePinkBtn.classList.toggle("active", activeColorTheme !== "ellynight");
-    if (themeEllynightBtn) themeEllynightBtn.classList.toggle("active", activeColorTheme === "ellynight");
+    // Layer 2: Effect preset switcher (pink / ellynight / custom)
+    const activeEffectTheme = appearance.effectTheme || appearance.colorTheme || "pink";
+    if (themePinkBtn) themePinkBtn.classList.toggle("active", activeEffectTheme === "pink");
+    if (themeEllynightBtn) themeEllynightBtn.classList.toggle("active", activeEffectTheme === "ellynight");
 
     // Effect colors
     const isSplit = appearance.effectColorMode !== "single";
@@ -489,10 +504,16 @@
 
   for (const btn of presetBtns) {
     btn.addEventListener("click", () => {
-      const name = btn.dataset.preset;
-      const p = PRESETS[name];
+      const name = btn.dataset.keyboardTheme;
+      const p = KEYBOARD_PRESETS[name];
       if (!p) return;
-      queuePatch({ appearance: { preset: name, ...p } }, true);
+      const kbPatch = { keyboardTheme: name, ...p };
+      if (config && config.appearance) {
+        Object.assign(config.appearance, kbPatch);
+        renderConfig();
+      }
+      // Strictly Layer 1 ONLY — never overwrite effectTheme or effect colors
+      queuePatch({ appearance: kbPatch }, true);
     });
   }
 
@@ -507,33 +528,38 @@
     queuePatch({ appearance: { keyboardOpacity: op } });
   });
 
-  function bindColor(inputEl, hexEl, key, markCustomPreset = false) {
+  function bindColor(inputEl, hexEl, key, customKeyField = "") {
     inputEl.addEventListener("input", () => {
       const hex = inputEl.value.toUpperCase();
       hexEl.textContent = hex;
       const appearancePatch = { [key]: hex };
-      if (markCustomPreset) appearancePatch.preset = "custom";
+      if (customKeyField) appearancePatch[customKeyField] = "custom";
+      if (config && config.appearance) {
+        Object.assign(config.appearance, appearancePatch);
+        renderConfig();
+      }
       queuePatch({ appearance: appearancePatch });
     });
   }
 
-  bindColor(whiteKeyColor, whiteKeyHex, "whiteKeyColor", true);
-  bindColor(blackKeyColor, blackKeyHex, "blackKeyColor", true);
-  bindColor(borderKeyColor, borderKeyHex, "keyBorderColor", true);
-  bindColor(lhColor, lhHex, "leftHandColor", false);
-  bindColor(rhColor, rhHex, "rightHandColor", false);
-  bindColor(singleColor, singleHex, "singleEffectColor", false);
+  bindColor(whiteKeyColor, whiteKeyHex, "whiteKeyColor", "keyboardTheme");
+  bindColor(blackKeyColor, blackKeyHex, "blackKeyColor", "keyboardTheme");
+  bindColor(borderKeyColor, borderKeyHex, "keyBorderColor", "keyboardTheme");
+  bindColor(lhColor, lhHex, "leftHandColor", "effectTheme");
+  bindColor(rhColor, rhHex, "rightHandColor", "effectTheme");
+  bindColor(singleColor, singleHex, "singleEffectColor", "effectTheme");
 
-  function setColorTheme(theme) {
+  function setEffectTheme(theme) {
     const next = theme === "ellynight" ? "ellynight" : "pink";
+    const fx = EFFECT_PRESETS[next];
+    const fxPatch = { effectTheme: next, ...fx };
     if (config && config.appearance) {
-      config.appearance.colorTheme = next;
+      Object.assign(config.appearance, fxPatch);
+      renderConfig();
     }
-    try { localStorage.setItem("midi_overlay_color_theme", next); } catch (_err) {}
-    if (themePinkBtn) themePinkBtn.classList.toggle("active", next !== "ellynight");
-    if (themeEllynightBtn) themeEllynightBtn.classList.toggle("active", next === "ellynight");
-    // Only update colorTheme — never overwrite inactive white/black key base colors
-    queuePatch({ appearance: { colorTheme: next } }, true);
+    try { localStorage.setItem("midi_overlay_effect_theme", next); } catch (_err) {}
+    // Strictly Layer 2 ONLY — sync effect color pickers & never touch keyboardTheme or base colors
+    queuePatch({ appearance: fxPatch }, true);
   }
 
   function bindCopyUrlBtn(btn, pathStr) {
@@ -549,8 +575,8 @@
     });
   }
 
-  if (themePinkBtn) themePinkBtn.addEventListener("click", () => setColorTheme("pink"));
-  if (themeEllynightBtn) themeEllynightBtn.addEventListener("click", () => setColorTheme("ellynight"));
+  if (themePinkBtn) themePinkBtn.addEventListener("click", () => setEffectTheme("pink"));
+  if (themeEllynightBtn) themeEllynightBtn.addEventListener("click", () => setEffectTheme("ellynight"));
   bindCopyUrlBtn(btnCopyThemePink, "/overlay?theme=pink");
   bindCopyUrlBtn(btnCopyThemeEllynight, "/overlay?theme=ellynight");
 
@@ -561,13 +587,17 @@
     queuePatch({ appearance: { effectColorMode: "single" } }, true);
   });
   btnOddEye.addEventListener("click", () => {
-    queuePatch({
-      appearance: {
-        effectColorMode: "split",
-        leftHandColor: "#2F6BFF",
-        rightHandColor: "#B388FF",
-      },
-    }, true);
+    const patch = {
+      effectTheme: "custom",
+      effectColorMode: "split",
+      leftHandColor: "#2F6BFF",
+      rightHandColor: "#B388FF",
+    };
+    if (config && config.appearance) {
+      Object.assign(config.appearance, patch);
+      renderConfig();
+    }
+    queuePatch({ appearance: patch }, true);
   });
 
   effectWidthSlider.addEventListener("input", () => {

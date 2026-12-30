@@ -383,18 +383,19 @@
       renderer.setLayoutOverride({ mode: modeParam, fit: fitParam });
       renderer.setThemeOverride(themeParam);
 
-      // Apply localStorage theme fallback before WS connects when no URL ?theme= override is set
+      // Apply localStorage effect theme fallback before WS connects when no URL ?theme= override is set
       let savedLocalTheme = null;
       try {
-        const stored = localStorage.getItem("midi_overlay_color_theme");
-        if (stored === "pink" || stored === "ellynight") savedLocalTheme = stored;
+        const stored = localStorage.getItem("midi_overlay_effect_theme");
+        if (stored === "pink" || stored === "ellynight" || stored === "custom") savedLocalTheme = stored;
       } catch (_err) {}
 
       let currentConfig = {
         midi: { portName: "Ellynight_MIDI_Out", delayMs: 70, splitMidi: 60 },
         layout: { mode: "full", compact: { x: 0.04, y: 0.62, width: 0.56, height: 0.34, waterfallRatio: 0.65 } },
         appearance: {
-          preset: "midnight_glass",
+          keyboardTheme: "midnight_glass",
+          effectTheme: savedLocalTheme || "pink",
           keyboardOpacity: 0.85,
           whiteKeyColor: "#161E3A",
           blackKeyColor: "#090D1D",
@@ -405,7 +406,6 @@
           rightHandColor: "#B388FF",
           effectWidthRatio: 0.55,
           effectSpeed: 1.0,
-          colorTheme: savedLocalTheme || "pink",
           showWaterfall: true,
           showSparks: true,
           showSustainEffect: false,
@@ -559,12 +559,17 @@
         }
 
         renderer.setConfig(cfg);
-        if (cfg.appearance && (cfg.appearance.colorTheme === "pink" || cfg.appearance.colorTheme === "ellynight")) {
-          try { localStorage.setItem("midi_overlay_color_theme", cfg.appearance.colorTheme); } catch (_err) {}
+        if (cfg.appearance) {
+          const fx = cfg.appearance.effectTheme || cfg.appearance.colorTheme;
+          if (fx === "pink" || fx === "ellynight" || fx === "custom") {
+            try { localStorage.setItem("midi_overlay_effect_theme", fx); } catch (_err) {}
+          }
         }
         canvas.dataset.effectWidthRatio = String(renderer.appearance.effectWidthRatio);
         canvas.dataset.effectSpeed = String(renderer.appearance.effectSpeed);
-        canvas.dataset.colorTheme = renderer.getEffectiveColorTheme();
+        canvas.dataset.keyboardTheme = renderer.appearance.keyboardTheme || "midnight_glass";
+        canvas.dataset.effectTheme = renderer.getEffectiveEffectTheme();
+        canvas.dataset.colorTheme = renderer.getEffectiveEffectTheme();
 
         const serverChordEnabled = !(cfg.chordHud && cfg.chordHud.enabled === false);
         let effectiveChordEnabled = serverChordEnabled;
@@ -766,8 +771,16 @@
             keyboardOpacity: renderer.appearance.keyboardOpacity,
             effectWidthRatio: renderer.appearance.effectWidthRatio,
             effectSpeed: renderer.appearance.effectSpeed,
-            colorTheme: renderer.getEffectiveColorTheme(),
+            keyboardTheme: renderer.appearance.keyboardTheme,
+            effectTheme: renderer.getEffectiveEffectTheme(),
+            colorTheme: renderer.getEffectiveEffectTheme(),
             themeOverride: renderer.themeOverride,
+            whiteKeyColor: renderer.appearance.whiteKeyColor,
+            blackKeyColor: renderer.appearance.blackKeyColor,
+            keyBorderColor: renderer.appearance.keyBorderColor,
+            singleEffectColor: renderer.appearance.singleEffectColor,
+            leftHandColor: renderer.appearance.leftHandColor,
+            rightHandColor: renderer.appearance.rightHandColor,
             maxSparks: 180,
             chordEnabled: chordEngine.enabled,
             currentChord: chordEngine.currentChord,

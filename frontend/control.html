@@ -891,12 +891,13 @@
         <h2>건반 테마 &amp; 독립 투명도 <span class="tag">Layer 1 분리</span></h2>
 
         <div class="field">
-          <label>원클릭 테마 프리셋</label>
+          <label>건반 베이스 테마 프리셋</label>
           <div class="preset-row">
-            <button class="preset-btn" data-preset="midnight_glass" type="button">심야 글래스</button>
-            <button class="preset-btn" data-preset="silver_white" type="button">실버 화이트</button>
-            <button class="preset-btn" data-preset="pure_dark" type="button">퓨어 다크</button>
+            <button class="preset-btn" data-keyboard-theme="midnight_glass" type="button">심야 글래스</button>
+            <button class="preset-btn" data-keyboard-theme="silver_white" type="button">실버 화이트</button>
+            <button class="preset-btn" data-keyboard-theme="pure_dark" type="button">퓨어 다크</button>
           </div>
+          <span class="hint">건반 베이스(Layer 1) 색상·투명도만 변경하며 이펙트 색상은 유지됩니다.</span>
         </div>
 
         <div class="field">
@@ -938,10 +939,10 @@
         <h2>이펙트 색상 &amp; 시각화 <span class="tag">HSL 자동 파생</span></h2>
 
         <div class="field">
-          <label>컬러 프리셋 (씬별 <code>?theme=</code> 지원)</label>
+          <label>이펙트 컬러 프리셋 (씬별 <code>?theme=</code> 지원)</label>
           <div class="seg-group">
-            <button id="theme-pink-btn" data-color-theme="pink" type="button">현재 핑크 (pink)</button>
-            <button id="theme-ellynight-btn" data-color-theme="ellynight" type="button">엘나잇 실버-블루 (ellynight)</button>
+            <button id="theme-pink-btn" data-effect-theme="pink" type="button">현재 핑크 (pink)</button>
+            <button id="theme-ellynight-btn" data-effect-theme="ellynight" type="button">엘나잇 실버-블루 (ellynight)</button>
           </div>
           <div class="url-bar">
             <code>/overlay?theme=pink</code>
@@ -953,7 +954,7 @@
             <button id="btn-copy-theme-ellynight" class="small" type="button">복사</button>
             <a class="btn-link small" href="/overlay?theme=ellynight" target="_blank" rel="noopener">열기 ↗</a>
           </div>
-          <span class="hint">프리셋 전환 시 흰/검은 건반의 기본(비활성) 배경색은 그대로 유지됩니다.</span>
+          <span class="hint">이펙트(Layer 2) 색상과 컬러 피커만 변경하며 건반 베이스 색상은 유지됩니다.</span>
         </div>
 
         <div class="field">

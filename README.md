@@ -164,7 +164,7 @@ DAW를 켜지 않고 오버레이만 사용할 때는 88건반 USB MIDI 키보�
 | :--- | :--- | :--- |
 | `midi` | `portName`, `delayMs`, `splitMidi` | 수신 MIDI 포트명, 싱크 딜레이(`0~300`), 왼손/오른손 분할음(`21~108`) |
 | `layout` | `mode`, `compact.{x, y, width, height, waterfallRatio}` | `full`/`compact` 모드 및 정규화 카드 좌표·크기·워터폴 비율 |
-| `appearance` | `preset`, `colorTheme`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `effectSpeed`, `showWaterfall`, `showSparks`, `showSustainEffect` | 테마, 컬러 프리셋(`pink`/`ellynight`), 건반 베이스 독립 투명도(`0.0~1.0`), 건반/이펙트 색상, 이펙트 두께(`0.20~1.00`), 상승 속도(`0.25~3.00`), 워터폴·스파크·서스테인 잔광 토글 |
+| `appearance` | `keyboardTheme`, `effectTheme`, `keyboardOpacity`, `whiteKeyColor`, `blackKeyColor`, `keyBorderColor`, `effectColorMode`, `singleEffectColor`, `leftHandColor`, `rightHandColor`, `effectWidthRatio`, `effectSpeed`, `showWaterfall`, `showSparks`, `showSustainEffect` | 독립 분리된 건반 베이스 테마(Layer 1: `keyboardTheme`) 및 이펙트 컬러 프리셋(Layer 2: `effectTheme` `pink`/`ellynight`/`custom`), 건반 베이스 독립 투명도(`0.0~1.0`), 색상, 이펙트 두께(`0.20~1.00`), 상승 속도(`0.25~3.00`), 워터폴·스파크·서스테인 잔광 토글 |
 | `chordHud` | `enabled`, `minNotes`, `debounceMs`, `positionMode`, `customX`, `customY` | Short-Circuit ON/OFF, 최소 인식 음수(`2`/`3`), 디바운스(`0~150`), 자동/독립 위치 |
 | `syncroomHud` | `enabled`, `orientation`, `hideSelf`, `x`, `y`, `scale`, `autoWatchSec`, `scanCount`, `calibration.{windowTitleKeyword, roiX, roiY, rowWidth, rowHeight, avatarRadius}`, `members[]` | 멤버 HUD 표시·배치·자동 감시 주기, 자동 스캔 인원수(`1~8`), ROI 보정값, 멤버 목록(최대 8명) |
 

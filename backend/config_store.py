@@ -38,7 +38,8 @@ DEFAULT_CONFIG: dict[str, Any] = {
         },
     },
     "appearance": {
-        "preset": "midnight_glass",
+        "keyboardTheme": "midnight_glass",
+        "effectTheme": "pink",
         "keyboardOpacity": 0.85,
         "whiteKeyColor": "#161E3A",
         "blackKeyColor": "#090D1D",
@@ -49,7 +50,6 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "rightHandColor": "#B388FF",
         "effectWidthRatio": 0.55,
         "effectSpeed": 1.0,
-        "colorTheme": "pink",
         "showWaterfall": True,
         "showSparks": True,
         "showSustainEffect": False,
@@ -83,7 +83,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     },
 }
 
-APPEARANCE_PRESETS: dict[str, dict[str, Any]] = {
+KEYBOARD_PRESETS: dict[str, dict[str, Any]] = {
     "midnight_glass": {
         "label": "심야 글래스",
         "whiteKeyColor": "#161E3A",
@@ -96,7 +96,6 @@ APPEARANCE_PRESETS: dict[str, dict[str, Any]] = {
         "whiteKeyColor": "#D8E1F8",
         "blackKeyColor": "#141A30",
         "keyBorderColor": "#C8D0E4",
-        "singleEffectColor": "#3B82F6",
         "keyboardOpacity": 0.90,
     },
     "pure_dark": {
@@ -105,6 +104,23 @@ APPEARANCE_PRESETS: dict[str, dict[str, Any]] = {
         "blackKeyColor": "#04060E",
         "keyBorderColor": "#2C3866",
         "keyboardOpacity": 0.88,
+    },
+}
+# Backwards-compatible alias for /api/presets
+APPEARANCE_PRESETS = KEYBOARD_PRESETS
+
+EFFECT_PRESETS: dict[str, dict[str, Any]] = {
+    "pink": {
+        "label": "현재 핑크",
+        "singleEffectColor": "#D85FCE",
+        "leftHandColor": "#EC4899",
+        "rightHandColor": "#D85FCE",
+    },
+    "ellynight": {
+        "label": "엘나잇 실버-블루",
+        "singleEffectColor": "#3B82F6",
+        "leftHandColor": "#6EA0FF",
+        "rightHandColor": "#3B82F6",
     },
 }
 
@@ -213,10 +229,21 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     compact["y"] = _clamp_float(compact.get("y"), 0.0, round(1.0 - compact["height"], 4), 0.62)
     compact["waterfallRatio"] = _clamp_float(compact.get("waterfallRatio"), 0.0, 0.85, 0.65)
 
-    # appearance
+    # appearance (Layer 1 keyboardTheme & Layer 2 effectTheme strictly decoupled)
+    raw_app = raw.get("appearance") if isinstance(raw, dict) and isinstance(raw.get("appearance"), dict) else {}
     app = cfg["appearance"]
-    preset = app.get("preset")
-    app["preset"] = preset if preset in {*APPEARANCE_PRESETS.keys(), "custom"} else "midnight_glass"
+    raw_kb_theme = raw_app.get("keyboardTheme") if "keyboardTheme" in raw_app else raw_app.get("preset")
+    app["keyboardTheme"] = (
+        raw_kb_theme if raw_kb_theme in {*KEYBOARD_PRESETS.keys(), "custom"} else "midnight_glass"
+    )
+    app.pop("preset", None)
+
+    raw_fx_theme = raw_app.get("effectTheme") if "effectTheme" in raw_app else raw_app.get("colorTheme")
+    app["effectTheme"] = (
+        raw_fx_theme if raw_fx_theme in {*EFFECT_PRESETS.keys(), "custom"} else "pink"
+    )
+    app.pop("colorTheme", None)
+
     app["keyboardOpacity"] = _clamp_float(app.get("keyboardOpacity"), 0.0, 1.0, 0.85)
     app["whiteKeyColor"] = _clean_hex(app.get("whiteKeyColor"), "#161E3A")
     app["blackKeyColor"] = _clean_hex(app.get("blackKeyColor"), "#090D1D")
@@ -227,8 +254,6 @@ def _sanitize_config(raw: dict[str, Any]) -> dict[str, Any]:
     app["rightHandColor"] = _clean_hex(app.get("rightHandColor"), "#B388FF")
     app["effectWidthRatio"] = _clamp_float(app.get("effectWidthRatio"), 0.20, 1.0, 0.55)
     app["effectSpeed"] = _clamp_float(app.get("effectSpeed"), 0.25, 3.0, 1.0)
-    color_theme = app.get("colorTheme")
-    app["colorTheme"] = color_theme if color_theme in {"pink", "ellynight"} else "pink"
     app["showWaterfall"] = bool(app.get("showWaterfall", True))
     app["showSparks"] = bool(app.get("showSparks", True))
     app["showSustainEffect"] = bool(app.get("showSustainEffect", False))
